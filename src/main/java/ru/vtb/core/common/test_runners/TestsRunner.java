@@ -24,7 +24,8 @@ public class TestsRunner {
         testNG.setTestSuites(List.of(args[0]));
         //todo добавить предпрогон подготовки окружения
         testNG.run();
-        // System.exit обязателен: потоки чтения Kafka не daemon и иначе держат JVM.
+        // System.exit нужен для кода возврата: при обычном выходе из main JVM всегда завершается с кодом 0.
+        // (Потоки Kafka — daemon и закрываются в ISuiteListener.onFinish, JVM они не держат.)
         // getStatus(): 0 — всё прошло; иначе битовая маска TestNG (1 — падения, 2 — пропуски, 8 — тестов не найдено).
         System.exit(testNG.getStatus());
     }
