@@ -44,15 +44,7 @@ public class EnvConstants {
 
     /* database data */
     public static final String DB_URI = getProperty("db.uri");
-    public static final String DB_DEFAULT_PASSWORD = getEncryptedProperty("db.password");
-    public static final String DB_BATM_BIN_PASSWORD = getEncryptedProperty("db.batm.bin.password");
-    public static final String DB_BATM_OUTBOX_PASSWORD = getEncryptedProperty("db.batm.outbox.password");
-    public static final String DB_BATM_ACC_ROUTE_PASSWORD = getEncryptedProperty("db.batm.acc.route.password");
-    public static final String DB_BATM_ACC_PASSWORD = getEncryptedProperty("db.batm.acc.password");
-    public static final String DB_BATM_TRANSACTIONS_AGR_PASSWORD = getEncryptedProperty("db.batm.transactions.agr.password");
-    public static final String DB_BATM_TRANSACTIONS_AGR_SRV_PASSWORD = getEncryptedProperty("db.batm.transactions.agr.srv.password");
-    public static final String DB_BATM_OPERATIONS_SIOR_PASSWORD = getEncryptedProperty("db.batm.operations.sior.password");
-    public static final String DB_BATM_SIOR_PRODUCT_ACC_PASSWORD = getEncryptedProperty("db.batm.sior,product.acc.password");
+    /* пароли БД читает ru.vtb.core.utils.sql.Database (ключ пароля — у каждой БД) */
 
     /* s3 data */
     public static final String S3_URI = getProperty("s3.uri");

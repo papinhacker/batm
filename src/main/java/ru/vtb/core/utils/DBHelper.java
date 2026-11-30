@@ -1,7 +1,9 @@
 package ru.vtb.core.utils;
 
+import ru.vtb.core.utils.sql.Database;
 import ru.vtb.core.utils.sql.SQLHelper;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -9,24 +11,23 @@ import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
 
 import static ru.vtb.core.common.EnvConstants.TIMEOUT;
-import static ru.vtb.core.utils.sql.SQLHelper.*;
 
 public class DBHelper {
 
-    public static final SQLHelper solar = new SQLHelper(SOLAR);
-    public static final SQLHelper solarAcc = new SQLHelper(SOLAR_ACC);
-    public static final SQLHelper batmDevices = new SQLHelper(BATM_DEVICES);
-    public static final SQLHelper batmClearing = new SQLHelper(BATM_CLEARING);
-    public static final SQLHelper batmZod = new SQLHelper(BATM_ZOD);
-    public static final SQLHelper batmBin = new SQLHelper(BATM_BIN);
-    public static final SQLHelper batmOutbox = new SQLHelper(BATM_OUTBOX);
-    public static final SQLHelper batmAccRouteS3 = new SQLHelper(BATM_ACC_ROUTE_S3);
-    public static final SQLHelper batmAccRoutePP = new SQLHelper(BATM_ACC_ROUTE_PP);
-    public static final SQLHelper batmAcc = new SQLHelper(BATM_ACC);
-    public static final SQLHelper batmTransAgr = new SQLHelper(BATM_TRANSACTIONS_AGR);
-    public static final SQLHelper batmTransAgrSrv = new SQLHelper(BATM_TRANSACTIONS_AGR_SRV);
-    public static final SQLHelper batmOperSior = new SQLHelper(BATM_OPERATIONS_SIOR);
-    public static final SQLHelper batmProductSior = new SQLHelper(BATM_SIOR_PRODUCT_ACC);
+    public static final SQLHelper solar = new SQLHelper(Database.SOLAR);
+    public static final SQLHelper solarAcc = new SQLHelper(Database.SOLAR_ACC);
+    public static final SQLHelper batmDevices = new SQLHelper(Database.BATM_DEVICES);
+    public static final SQLHelper batmClearing = new SQLHelper(Database.BATM_CLEARING);
+    public static final SQLHelper batmZod = new SQLHelper(Database.BATM_ZOD);
+    public static final SQLHelper batmBin = new SQLHelper(Database.BATM_BIN);
+    public static final SQLHelper batmOutbox = new SQLHelper(Database.BATM_OUTBOX);
+    public static final SQLHelper batmAccRouteS3 = new SQLHelper(Database.BATM_ACC_ROUTE_S3);
+    public static final SQLHelper batmAccRoutePP = new SQLHelper(Database.BATM_ACC_ROUTE_PP);
+    public static final SQLHelper batmAcc = new SQLHelper(Database.BATM_ACC);
+    public static final SQLHelper batmTransAgr = new SQLHelper(Database.BATM_TRANSACTIONS_AGR);
+    public static final SQLHelper batmTransAgrSrv = new SQLHelper(Database.BATM_TRANSACTIONS_AGR_SRV);
+    public static final SQLHelper batmOperSior = new SQLHelper(Database.BATM_OPERATIONS_SIOR);
+    public static final SQLHelper batmProductSior = new SQLHelper(Database.BATM_SIOR_PRODUCT_ACC);
 
     private DBHelper() {
     }
@@ -61,7 +62,7 @@ public class DBHelper {
                 inner join bo_branch bb on bb.id = ba.branch_id
                 where agr_number = '%s'
                 """;
-        return solar.getRowLinesFromDB(String.format(query, agreementNumber));
+        return solar.query(String.format(query, agreementNumber));
     }
 
     /**
@@ -78,7 +79,7 @@ public class DBHelper {
                 ORDER BY txn_date
                 LIMIT 1
                 """;
-        return solar.getRowLinesFromDB(String.format(query, rrn), TIMEOUT).get(0);
+        return solar.awaitRows(String.format(query, rrn), Duration.ofSeconds(TIMEOUT)).get(0);
     }
 
     public static Map<String, Object> getTransactionDataByRRN(String rrn, String txnDirection, long... timeout) {
@@ -90,7 +91,7 @@ public class DBHelper {
                 ORDER BY txn_date
                 LIMIT 1
                 """;
-        return solar.getRowLinesFromDB(String.format(query, rrn, txnDirection), timeout.length > 0 ? timeout[0] : TIMEOUT).get(0);
+        return solar.awaitRows(String.format(query, rrn, txnDirection), Duration.ofSeconds(timeout.length > 0 ? timeout[0] : TIMEOUT)).get(0);
     }
 
     /**
@@ -113,7 +114,7 @@ public class DBHelper {
                 inner join bo_agreement ba on ba.id = cc.domain_entity_id
                 where ba.agr_number = '%s'
                 """;
-        return solar.getRowLinesFromDB(String.format(query, agreementNumber), timeoutIsSecs).get(0);
+        return solar.awaitRows(String.format(query, agreementNumber), Duration.ofSeconds(timeoutIsSecs)).get(0);
     }
 
     public static Map<String, Object> getClassifierDataByAgreementId(String agreementId) {
@@ -126,7 +127,7 @@ public class DBHelper {
                 and cct.code = 'AGREEMENT_STATUS'
                 and domain_entity_id = '%s'
                 """;
-        return solar.getRowLinesFromDB(String.format(query, agreementId)).get(0);
+        return solar.query(String.format(query, agreementId)).get(0);
     }
 
     /**
@@ -140,7 +141,7 @@ public class DBHelper {
                 from bo_agreement
                 where id = '%s'
                 """;
-        return solar.getRowLinesFromDB(String.format(query, agreementId)).get(0);
+        return solar.query(String.format(query, agreementId)).get(0);
     }
 
     /**
@@ -154,7 +155,7 @@ public class DBHelper {
                 from bo_accessor
                 where agreement_id = '%s'
                 """;
-        return solar.getRowLinesFromDB(String.format(query, agreementId)).get(0);
+        return solar.query(String.format(query, agreementId)).get(0);
     }
 
     /**
@@ -170,7 +171,7 @@ public class DBHelper {
                 inner join bo_agreement ba2 on ba2.id = ba.agreement_id
                 where ba2.agr_number = '%s'
                 """;
-        return solar.getRowLinesFromDB(String.format(query, agreementNumber)).get(0);
+        return solar.query(String.format(query, agreementNumber)).get(0);
     }
 
     /**
@@ -207,7 +208,7 @@ public class DBHelper {
                 where ba2.access_number = '%s'
                 and (state isnull or state = 'I')
                 """;
-        return solar.getRowLinesFromDB(String.format(query, accessorNumber), timeoutInSecs);
+        return solar.awaitRows(String.format(query, accessorNumber), Duration.ofSeconds(timeoutInSecs));
     }
 
     public static String getProcessedBinFileMetadataByBinFilename(String filename) {
@@ -216,7 +217,7 @@ public class DBHelper {
                 from bch_file_job bfj
                 where file_name = '%s'
                 """;
-        return solar.getFirstFieldFromDB(query.formatted(filename), TIMEOUT);
+        return solar.awaitFirstField(query.formatted(filename), Duration.ofSeconds(TIMEOUT));
     }
 
     public static String getAgreementIdByAgreementNumber(String agreementNumber) {
@@ -225,7 +226,7 @@ public class DBHelper {
                 from bo_agreement ba
                 where agr_number = '%s'
                 """;
-        return solar.getFirstFieldFromDB(query.formatted(agreementNumber));
+        return solar.queryFirstField(query.formatted(agreementNumber));
     }
 
     /**
@@ -239,7 +240,7 @@ public class DBHelper {
                 from acc_account
                 where agreement_id = '%s'
                 """;
-        return solarAcc.getRowLinesFromDB(String.format(query, agreementId));
+        return solarAcc.query(String.format(query, agreementId));
     }
 
     public static String getDebitOrCreditAccountsNumber(String agreementId) {
@@ -250,7 +251,7 @@ public class DBHelper {
                 and status = 'A'
                 and account_number like '20208810%%'
                 """;
-        return solarAcc.getFirstFieldFromDB(String.format(query, agreementId));
+        return solarAcc.queryFirstField(String.format(query, agreementId));
     }
 
     /**
@@ -264,7 +265,7 @@ public class DBHelper {
                 from acc_account
                 where account_number = '%s'
                 """;
-        return solarAcc.getRowLinesFromDB(String.format(query, accountNumber)).get(0);
+        return solarAcc.query(String.format(query, accountNumber)).get(0);
     }
 
     /**
@@ -279,7 +280,7 @@ public class DBHelper {
                 where account_number = '%s'
                 and agreement_id = '%s'
                 """;
-        return solarAcc.getRowLinesFromDB(String.format(query, accountNumber, agreementId)).get(0);
+        return solarAcc.query(String.format(query, accountNumber, agreementId)).get(0);
     }
 
     public static List<Map<String, Object>> getTransactionShowcaseDataByAggregationKey(String aggregationKey, long... timeout) {
@@ -288,7 +289,7 @@ public class DBHelper {
                 from prj_acc_entry_for_aggreg paefa
                 where paefa.aggregation_key = '%s'
                 """;
-        return solarAcc.getRowLinesFromDB(query.formatted(aggregationKey), timeout.length > 0 ? timeout[0] : TIMEOUT);
+        return solarAcc.awaitRows(query.formatted(aggregationKey), Duration.ofSeconds(timeout.length > 0 ? timeout[0] : TIMEOUT));
     }
 
     private static List<String> getFirstColumnResults(List<Map<String, Object>> table) {
@@ -311,7 +312,7 @@ public class DBHelper {
                     from devices
                     where ATM_id = '%s'
                     """;
-            return batmDevices.getRowLinesFromDB(String.format(query, deviceId), timeoutInSecs.length > 0 ? timeoutInSecs[0] : TIMEOUT);
+            return batmDevices.awaitRows(String.format(query, deviceId), Duration.ofSeconds(timeoutInSecs.length > 0 ? timeoutInSecs[0] : TIMEOUT));
         }
 
         public static Map<String, Object> getDeviceHistoryDataByDeviceID(String deviceId) {
@@ -320,7 +321,7 @@ public class DBHelper {
                     from devices_history_action
                     where atm_id = '%s'
                     """;
-            return batmDevices.getRowLinesFromDB(query.formatted(deviceId), TIMEOUT).get(0);
+            return batmDevices.awaitRows(query.formatted(deviceId), Duration.ofSeconds(TIMEOUT)).get(0);
         }
 
         public static List<String> getAbsBaseBranchCodeReference(boolean is511) {
@@ -329,7 +330,7 @@ public class DBHelper {
                     from branch_match bm
                     where abs_branch_main %s= '00000'
                     """;
-            return getFirstColumnResults(batmDevices.getRowLinesFromDB(query.formatted(is511 ? "" : "!"), TIMEOUT));
+            return getFirstColumnResults(batmDevices.awaitRows(query.formatted(is511 ? "" : "!"), Duration.ofSeconds(TIMEOUT)));
         }
 
         public static String getAbsBranchMainByAbsBaseBranch(String absBaseBranch) {
@@ -338,7 +339,7 @@ public class DBHelper {
                     from branch_match
                     where abs_base_branch = '%s'
                     """;
-            return batmDevices.getFirstFieldFromDB(query.formatted(absBaseBranch));
+            return batmDevices.queryFirstField(query.formatted(absBaseBranch));
         }
 
         public static List<String> getAbsBranchCodes() {
@@ -346,7 +347,7 @@ public class DBHelper {
                     select abs_branch_main
                     from branch_match bm
                     """;
-            return getFirstColumnResults(batmDevices.getRowLinesFromDB(query, TIMEOUT));
+            return getFirstColumnResults(batmDevices.awaitRows(query, Duration.ofSeconds(TIMEOUT)));
         }
 
         public static String getRandomFullAbsBranchCode(String... excludeOf) {
@@ -362,7 +363,7 @@ public class DBHelper {
                     from devices_accounts da
                     where ATM_ID = '%s'
                     """;
-            return batmDevices.getRowLinesFromDB(query.formatted(deviceId), TIMEOUT).get(0);
+            return batmDevices.awaitRows(query.formatted(deviceId), Duration.ofSeconds(TIMEOUT)).get(0);
         }
 
         public static void setIsInAccStatus(String deviceId, boolean status) {
@@ -385,7 +386,7 @@ public class DBHelper {
                     from device
                     where atm_id = '%s'
                     """;
-            return batmClearing.getRowLinesFromDB(query.formatted(deviceId), TIMEOUT).get(0);
+            return batmClearing.awaitRows(query.formatted(deviceId), Duration.ofSeconds(TIMEOUT)).get(0);
         }
 
         public static List<String> getCorpToJsonDevicesIds(Boolean... atmMigration) {
@@ -395,7 +396,7 @@ public class DBHelper {
                     where corp_to_json = 'Y'
                     %s
                     """;
-            return getFirstColumnResults(batmClearing.getRowLinesFromDB(query.formatted(determineAtmMigration(atmMigration)), false));
+            return getFirstColumnResults(batmClearing.queryQuiet(query.formatted(determineAtmMigration(atmMigration))));
         }
 
         public static List<String> getFlToJsonDevicesIds(Boolean... atmMigration) {
@@ -406,7 +407,7 @@ public class DBHelper {
                     and location_type = 'Y'
                     %s
                     """;
-            return getFirstColumnResults(batmClearing.getRowLinesFromDB(query.formatted(determineAtmMigration(atmMigration)), false));
+            return getFirstColumnResults(batmClearing.queryQuiet(query.formatted(determineAtmMigration(atmMigration))));
         }
 
         private static String determineAtmMigration(Boolean... atmMigration) {
@@ -425,7 +426,7 @@ public class DBHelper {
                     select sending_message_zod
                     from zod_management zm
                     """;
-            return batmClearing.getFirstFieldFromDB(query);
+            return batmClearing.queryFirstField(query);
         }
 
         /**
@@ -437,7 +438,7 @@ public class DBHelper {
                     select time_start
                     from zod_management zm
                     """;
-            return batmClearing.getFirstFieldFromDB(query);
+            return batmClearing.queryFirstField(query);
         }
 
         public static Map<String, Object> getDataOfClearingTransactions(String authCode, String rrn) {
@@ -447,7 +448,7 @@ public class DBHelper {
                     where auth_code = '%s'
                     and rrn = '%s'
                     """;
-            return batmClearing.getRowLinesFromDB(query.formatted(authCode, rrn)).get(0);
+            return batmClearing.query(query.formatted(authCode, rrn)).get(0);
         }
 
         /**
@@ -488,7 +489,7 @@ public class DBHelper {
                     from bin_file
                     where "name" = '%s'
                     """;
-            return batmBin.getFirstFieldFromDB(query.formatted(filename), TIMEOUT);
+            return batmBin.awaitFirstField(query.formatted(filename), Duration.ofSeconds(TIMEOUT));
         }
 
         public static String getDateOfDeletedFileFromS3ByFilename(String filename) {
@@ -497,7 +498,7 @@ public class DBHelper {
                     from bin_file_deleted_s3 bfds
                     where batm_output_bin_batm_way_in = '%s'
                     """;
-            return batmBin.getFirstFieldFromDB(query.formatted(filename), TIMEOUT);
+            return batmBin.awaitFirstField(query.formatted(filename), Duration.ofSeconds(TIMEOUT));
         }
     }
 
@@ -511,7 +512,7 @@ public class DBHelper {
                     from operation_details
                     where object_id = '%s'
                     """;
-            return batmOutbox.getRowLinesFromDB(query.formatted(accountDocumentId)).get(0);
+            return batmOutbox.query(query.formatted(accountDocumentId)).get(0);
         }
 
         public static List<Map<String, Object>> getOutboxMessagesData(String instructionId, String transactionId) {
@@ -526,7 +527,7 @@ public class DBHelper {
                     where "content"::text like '%%%s%%'
                     or "content"::text like '%%%s%%'
                     """;
-            return batmOutbox.getRowLinesFromDB(query.formatted(instructionId, transactionId, instructionId, transactionId), TIMEOUT);
+            return batmOutbox.awaitRows(query.formatted(instructionId, transactionId, instructionId, transactionId), Duration.ofSeconds(TIMEOUT));
         }
 
         public static List<String> getOutboxMessagesSentData(List<String> messageIds) {
@@ -535,7 +536,7 @@ public class DBHelper {
                     from msg_sent
                     where message_id in (%s)
                     """;
-            return getFirstColumnResults(batmOutbox.getRowLinesFromDB(query.formatted(formatListForInStatement(messageIds))));
+            return getFirstColumnResults(batmOutbox.query(query.formatted(formatListForInStatement(messageIds))));
         }
 
         /**
@@ -549,7 +550,7 @@ public class DBHelper {
                     from batm_outbox.instruction
                     where instruction_id = '%s'
                     """;
-            return batmOutbox.getRowLinesFromDB(query.formatted(instructionId), false);
+            return batmOutbox.queryQuiet(query.formatted(instructionId));
         }
 
         /**
@@ -563,7 +564,7 @@ public class DBHelper {
                     from batm_outbox.transaction
                     where id = '%s'
                     """;
-            return batmOutbox.getRowLinesFromDB(query.formatted(transactionId), false);
+            return batmOutbox.queryQuiet(query.formatted(transactionId));
         }
 
         /**
@@ -581,7 +582,7 @@ public class DBHelper {
                     from batm_outbox.msg_content_1
                     where key = '%s'
                     """;
-            return getFirstColumnResults(batmOutbox.getRowLinesFromDB(query.formatted(key, key), TIMEOUT));
+            return getFirstColumnResults(batmOutbox.awaitRows(query.formatted(key, key), Duration.ofSeconds(TIMEOUT)));
         }
 
         public static List<Map<String, Object>> getOutboxMessagesSent(List<String> messageIds) {
@@ -590,7 +591,7 @@ public class DBHelper {
                     from msg_sent
                     where message_id in (%s)
                     """;
-            return batmOutbox.getRowLinesFromDB(query.formatted(formatListForInStatement(messageIds)), TIMEOUT);
+            return batmOutbox.awaitRows(query.formatted(formatListForInStatement(messageIds)), Duration.ofSeconds(TIMEOUT));
         }
     }
 
@@ -604,7 +605,7 @@ public class DBHelper {
                     from transaction_files
                     where message_id = '%s'
                     """;
-            return batmAccRouteS3.getRowLinesFromDB(query.formatted(messageId), TIMEOUT).get(0);
+            return batmAccRouteS3.awaitRows(query.formatted(messageId), Duration.ofSeconds(TIMEOUT)).get(0);
         }
 
         public static List<Map<String, Object>> getAccRouteS3TransactionsDataByTransactionFileId(String transactionFileId) {
@@ -613,7 +614,7 @@ public class DBHelper {
                     from transactions
                     where transaction_file_id = '%s'
                     """;
-            return batmAccRouteS3.getRowLinesFromDB(query.formatted(transactionFileId), 480L);
+            return batmAccRouteS3.awaitRows(query.formatted(transactionFileId), Duration.ofSeconds(480L));
         }
 
         public static void truncateTransactions() {
@@ -634,7 +635,7 @@ public class DBHelper {
                     from active_accounts
                     where account_number = '%s' and atm_id = '%s'
                     """;
-            return batmAcc.getRowLinesFromDB(query.formatted(accNum, atmId), TIMEOUT).get(0);
+            return batmAcc.awaitRows(query.formatted(accNum, atmId), Duration.ofSeconds(TIMEOUT)).get(0);
         }
 
         public static Map<String, Object> getAccountHistoryDataFromBatmAcc(String accNum, String atmId) {
@@ -643,7 +644,7 @@ public class DBHelper {
                     from history_accounts
                     where account_number = '%s' and atm_id = '%s'
                     """;
-            return batmAcc.getRowLinesFromDB(query.formatted(accNum, atmId), TIMEOUT).get(0);
+            return batmAcc.awaitRows(query.formatted(accNum, atmId), Duration.ofSeconds(TIMEOUT)).get(0);
         }
 
         public static void decreaseHistoryAccountsStartTime(String atmId) {
@@ -666,7 +667,7 @@ public class DBHelper {
                     from sutp_request
                     where request_id = '%s'
                     """;
-            return batmZod.getRowLinesFromDB(query.formatted(requestId), TIMEOUT).get(0);
+            return batmZod.awaitRows(query.formatted(requestId), Duration.ofSeconds(TIMEOUT)).get(0);
         }
     }
 
@@ -680,7 +681,7 @@ public class DBHelper {
                     select operday_date
                     from current_operday
                     """;
-            return getFirstColumnResults(batmTransAgr.getRowLinesFromDB(query)).get(0);
+            return getFirstColumnResults(batmTransAgr.query(query)).get(0);
         }
 
         public static void setCurrentBankDate(String date) {
@@ -712,7 +713,7 @@ public class DBHelper {
                     from clearing_data
                     where message_id = '%s'
                     """;
-            return batmTransAgr.getRowLinesFromDB(query.formatted(messageId), TIMEOUT);
+            return batmTransAgr.awaitRows(query.formatted(messageId), Duration.ofSeconds(TIMEOUT));
         }
 
         public static Map<String, Object> getTransactionsMetaData(String messageId) {
@@ -721,7 +722,7 @@ public class DBHelper {
                         from clearing_data
                         where message_id = '%s'
                     """;
-            return batmTransAgr.getRowLinesFromDB(query.formatted(messageId), TIMEOUT).get(0);
+            return batmTransAgr.awaitRows(query.formatted(messageId), Duration.ofSeconds(TIMEOUT)).get(0);
         }
 
         public static Map<String, Object> getProductInstrIdAndTransId(String fileMask, String transType, String rrn) {
@@ -732,7 +733,7 @@ public class DBHelper {
                         and trans_type = '%s'
                         and rrn = '%s'
                     """;
-            return batmTransAgr.getRowLinesFromDB(query.formatted(fileMask, transType, rrn), TIMEOUT).get(0);
+            return batmTransAgr.awaitRows(query.formatted(fileMask, transType, rrn), Duration.ofSeconds(TIMEOUT)).get(0);
         }
 
         public static List<String> get20208AtmIds(List<String> originalAtmIds) {
@@ -744,7 +745,7 @@ public class DBHelper {
                         and pad2.atm_id isnull
                         and account_number like '20208%%'
                     """;
-            return getFirstColumnResults(batmTransAgr.getRowLinesFromDB(query.formatted(formatListForInStatement(originalAtmIds))));
+            return getFirstColumnResults(batmTransAgr.query(query.formatted(formatListForInStatement(originalAtmIds))));
         }
 
         public static String getNzrAccountNumber(String fileMask, String transType, String atmId, String... currency) {
@@ -758,7 +759,7 @@ public class DBHelper {
                     and da.currency_code = '%s'
                     and da.atm_id ='%s'
                     """;
-            return getFirstColumnResults(batmTransAgr.getRowLinesFromDB(query.formatted(fileMask, transType, currBuff, atmId))).get(0);
+            return getFirstColumnResults(batmTransAgr.query(query.formatted(fileMask, transType, currBuff, atmId))).get(0);
         }
 
         public static String getNzrAccountNumberForCorpCards(String fileMask, String transType, String... currency) {
@@ -771,7 +772,7 @@ public class DBHelper {
                     and a.currency_code = '%s'
                                       
                     """;
-            return getFirstColumnResults(batmTransAgr.getRowLinesFromDB(query.formatted(fileMask, transType, currBuff))).get(0);
+            return getFirstColumnResults(batmTransAgr.query(query.formatted(fileMask, transType, currBuff))).get(0);
         }
 
         public static String getTransactionDescription(String fileMask, String transType, String atmId) {
@@ -784,7 +785,7 @@ public class DBHelper {
                     and da.currency_code = '643'
                     and da.atm_id ='%s'
                     """;
-            return getFirstColumnResults(batmTransAgr.getRowLinesFromDB(query.formatted(fileMask, transType, atmId))).get(0);
+            return getFirstColumnResults(batmTransAgr.query(query.formatted(fileMask, transType, atmId))).get(0);
         }
 
         public static String getTransactionDescriptionForCorpCards(String fileMask, String transType) {
@@ -795,7 +796,7 @@ public class DBHelper {
                     and a.trans_type = '%s'
                     and a.currency_code = '643'
                     """;
-            return getFirstColumnResults(batmTransAgr.getRowLinesFromDB(query.formatted(fileMask, transType))).get(0);
+            return getFirstColumnResults(batmTransAgr.query(query.formatted(fileMask, transType))).get(0);
         }
 
         public static Map<String, Object> getAccountRegisterIdAndType(String atmId, String... currency) {
@@ -806,7 +807,7 @@ public class DBHelper {
                     where atm_id = '%s'
                     and currency_code = '%s'
                     """;
-            return batmTransAgr.getRowLinesFromDB(query.formatted(atmId, currBuff)).get(0);
+            return batmTransAgr.query(query.formatted(atmId, currBuff)).get(0);
         }
 
         public static Map<String, String> getVkusCodes() {
@@ -815,7 +816,7 @@ public class DBHelper {
                         select mask_file_clearing, trans_type, vkus_code
                         from code_vkus cv
                     """;
-            for (var line : batmTransAgr.getRowLinesFromDB(query)) {
+            for (var line : batmTransAgr.query(query)) {
                 result.put(line.get("mask_file_clearing").toString() + line.get("trans_type").toString(), line.get("vkus_code").toString());
             }
             return result;
@@ -829,7 +830,7 @@ public class DBHelper {
                         where da.atm_id = '%s'
                         and da.currency_code = '643'
                     """;
-            return batmTransAgr.getRowLinesFromDB(query.formatted(atmId)).get(0);
+            return batmTransAgr.query(query.formatted(atmId)).get(0);
         }
 
         public static List<String> getTerminalIdsToAggregator(boolean migrated, boolean... log) {
@@ -840,17 +841,20 @@ public class DBHelper {
                     from pilot_accounting_devices
                     where is_agregator = 'T'
                     """;
-            List<String> aggregatorAtms = getFirstColumnResults(batmTransAgr.getRowLinesFromDB(query1, logBuff));
+            List<String> aggregatorAtms = getFirstColumnResults((logBuff ? batmTransAgr.query(query1) : batmTransAgr.queryQuiet(query1)));
             String query2 = """
                     select atm_id
                     from device
                     where atm_id in (%s)
                     and atm_migration = '%s'
                     """;
-            return getFirstColumnResults(batmClearing.getRowLinesFromDB(query2.formatted(
+            return getFirstColumnResults((logBuff ? batmClearing.query(query2.formatted(
                     formatListForInStatement(aggregatorAtms),
                     bool
-            ), logBuff));
+            )) : batmClearing.queryQuiet(query2.formatted(
+                    formatListForInStatement(aggregatorAtms),
+                    bool
+            ))));
         }
 
         public static List<String> getTerminalIdsToGenerator() {
@@ -859,14 +863,14 @@ public class DBHelper {
                     from pilot_accounting_devices
                     where is_generator = 'T'
                     """;
-            List<String> aggregatorAtms = getFirstColumnResults(batmTransAgr.getRowLinesFromDB(query1));
+            List<String> aggregatorAtms = getFirstColumnResults(batmTransAgr.query(query1));
             String query2 = """
                     select atm_id
                     from device
                     where atm_id in (%s)
                     and atm_migration = 'T'
                     """;
-            return getFirstColumnResults(batmClearing.getRowLinesFromDB(query2
+            return getFirstColumnResults(batmClearing.query(query2
                     .formatted(formatListForInStatement(aggregatorAtms))));
         }
     }
@@ -881,7 +885,7 @@ public class DBHelper {
                     from transaction_gp
                     where trans_id = '%s'
                     """;
-            return batmTransAgrSrv.getRowLinesFromDB(query.formatted(id), TIMEOUT).get(0);
+            return batmTransAgrSrv.awaitRows(query.formatted(id), Duration.ofSeconds(TIMEOUT)).get(0);
         }
 
         public static Map<String, Object> getInstructionGpData(String id) {
@@ -890,7 +894,7 @@ public class DBHelper {
                     from instruction_gp
                     where trans_id = '%s'
                     """;
-            return batmTransAgrSrv.getRowLinesFromDB(query.formatted(id), TIMEOUT).get(0);
+            return batmTransAgrSrv.awaitRows(query.formatted(id), Duration.ofSeconds(TIMEOUT)).get(0);
         }
 
         public static Map<String, Object> getAccountingGpData(String id) {
@@ -899,7 +903,7 @@ public class DBHelper {
                     from accounting_gp
                     where id_transaction = '%s'
                     """;
-            return batmTransAgrSrv.getRowLinesFromDB(query.formatted(id), TIMEOUT).get(0);
+            return batmTransAgrSrv.awaitRows(query.formatted(id), Duration.ofSeconds(TIMEOUT)).get(0);
         }
 
         public static Map<String, Object> getClearingData(String id) {
@@ -908,7 +912,7 @@ public class DBHelper {
                     from clearing_data
                     where id = '%s'
                     """;
-            return batmTransAgrSrv.getRowLinesFromDB(query.formatted(id), TIMEOUT).get(0);
+            return batmTransAgrSrv.awaitRows(query.formatted(id), Duration.ofSeconds(TIMEOUT)).get(0);
         }
 
         public static String getCurrentBankDate() {
@@ -916,7 +920,7 @@ public class DBHelper {
                     select operday
                     from current_operday
                     """;
-            return getFirstColumnResults(batmTransAgrSrv.getRowLinesFromDB(query)).get(0);
+            return getFirstColumnResults(batmTransAgrSrv.query(query)).get(0);
         }
 
         public static void setCurrentBankDate(String date) {
@@ -933,7 +937,7 @@ public class DBHelper {
                     from branch_transit
                     where branch_code_transit = '%s'
                     """;
-            return batmTransAgrSrv.getFirstFieldFromDB(query.formatted(absBaseBranch));
+            return batmTransAgrSrv.queryFirstField(query.formatted(absBaseBranch));
         }
 
         public static String getRandomBranchCode(String... excludeOf) {
@@ -941,7 +945,7 @@ public class DBHelper {
                     select branch_code
                     from branch_transit
                     """;
-            List<String> branchCodes = getFirstColumnResults(batmTransAgrSrv.getRowLinesFromDB(query));
+            List<String> branchCodes = getFirstColumnResults(batmTransAgrSrv.query(query));
             if (excludeOf.length > 0)
                 branchCodes.remove(excludeOf[0]);
             return CommonHelper.getRandomFromList(branchCodes);
@@ -960,7 +964,7 @@ public class DBHelper {
                     and credit_product_reg_id notnull
                     and register_type_kt = '60323_ProchDebitor_NedostachaUS'
                     """;
-            return CommonHelper.getRandomFromList(getFirstColumnResults(batmOperSior.getRowLinesFromDB(query)));
+            return CommonHelper.getRandomFromList(getFirstColumnResults(batmOperSior.query(query)));
         }
 
         public static String getValidDebitProductRegId() {
@@ -971,7 +975,7 @@ public class DBHelper {
                     and debit_product_reg_id notnull
                     and register_type_dt = '20208_USBanka'
                     """;
-            return CommonHelper.getRandomFromList(getFirstColumnResults(batmOperSior.getRowLinesFromDB(query)));
+            return CommonHelper.getRandomFromList(getFirstColumnResults(batmOperSior.query(query)));
         }
 
         public static Map<String, Object> getFinancialTransactionData(String msgId) {
@@ -981,7 +985,7 @@ public class DBHelper {
                     inner join financial_transaction ft on o.financial_transaction_id = ft.id
                     where o.message_id = '%s'
                     """;
-            return batmOperSior.getRowLinesFromDB(query.formatted(msgId)).get(0);
+            return batmOperSior.query(query.formatted(msgId)).get(0);
         }
 
         public static Map<String, Object> getFinancialInstructionData(String msgId) {
@@ -991,7 +995,7 @@ public class DBHelper {
                     inner join financial_instruction fi on o.financial_instruction_id = fi.id
                     where o.message_id = '%s'
                     """;
-            return batmOperSior.getRowLinesFromDB(query.formatted(msgId)).get(0);
+            return batmOperSior.query(query.formatted(msgId)).get(0);
         }
 
         public static Map<String, Object> getOperationData(String msgId) {
@@ -1000,7 +1004,7 @@ public class DBHelper {
                     from operation
                     where message_id = '%s'
                     """;
-            return batmOperSior.getRowLinesFromDB(query.formatted(msgId), TIMEOUT).get(0);
+            return batmOperSior.awaitRows(query.formatted(msgId), Duration.ofSeconds(TIMEOUT)).get(0);
         }
     }
 }
