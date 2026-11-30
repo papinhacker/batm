@@ -42,3 +42,16 @@
 - Entity БД генерирует пользователь (JPA Buddy) в ru.vtb.core.db.entity.<бд>. Не создавай и не меняй
   entity без прямой просьбы; не хватает таблицы или поля — скажи, что догенерировать.
 - Hibernate никогда не меняет схему (hbm2ddl = none; проверка маппинга на стенде — -Ddb.validate=true).
+
+## Как добавить новый Kafka-кластер
+1. В properties каждого контура (test.properties в репозитории, preprod — на его контуре) добавить
+   `kafka.<имя>.bootstrap.servers=...`. Необязательно: `kafka.<имя>.ssl.*` (truststore/keystore type, password,
+   location) — чего нет, берётся у основного кластера `kafka.batm.ssl.*`; `kafka.<имя>.topic.prefix` — префикс
+   имён топиков на контуре. Пароли — зашифрованные `-Dekey` (ru.vtb.tools.SecretTool encrypt).
+2. Добавить константу в `ru.vtb.core.data.static_data.KafkaCluster`: `<ИМЯ>` (в ключах — `<имя>` в нижнем регистре).
+3. Добавить топики в `KafkaTopic` с `KafkaCluster.<ИМЯ>` и моделью для десериализации (имя — без префикса контура).
+4. Проверить: пустой bootstrap — кластер выключен (WARNING, его тесты падают с «не запущено чтение»);
+   при старте прогон ждёт фиксации позиций всех партиций, недоступный кластер или несуществующий топик
+   роняют весь прогон. Конфигурацию покрывает `mvn -q test -Pselftest` (KafkaClusterConfigTest).
+5. В тестах искать только через `KafkaHelper.await` / `awaitAll` / `awaitRaw` / `assertNoMessage`
+   (см. docs/kafka-design.md).

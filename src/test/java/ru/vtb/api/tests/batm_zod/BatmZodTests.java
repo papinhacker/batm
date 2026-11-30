@@ -17,6 +17,8 @@ import ru.vtb.core.utils.DBHelper;
 import ru.vtb.core.utils.KafkaHelper;
 
 import java.text.SimpleDateFormat;
+import ru.vtb.api.common.utils.KafkaConditions;
+import java.time.Duration;
 
 import static ru.vtb.core.data.static_data.KafkaTopic.*;
 
@@ -73,7 +75,7 @@ public class BatmZodTests extends BaseAPIState {
         KafkaHelper.sendMessage(SUTP_TO_BATM, sutpToBatmMsg, false);
         String transparentId = sutpToBatmMsg.getRequestId();
 
-        KafkaHelper.getLastRecord(BATM_ZOD_OUT_BATM_TRANS_AGR_ZOD, transparentId, long_timeout);
+        KafkaHelper.awaitRaw(BATM_ZOD_OUT_BATM_TRANS_AGR_ZOD, KafkaConditions.containsAll(transparentId), Duration.ofSeconds(long_timeout));
 
         softAssertEquals(
                 DBHelper.TransAgrSrv.getCurrentBankDate(),
@@ -81,7 +83,7 @@ public class BatmZodTests extends BaseAPIState {
                 "error");
 
         softAssertEquals(
-                JsonPath.from((String) KafkaHelper.getLastRecord(BATM_ZOD_IN_BATM_TRANS_AGR_ZOD_RESULT, transparentId, timeout)).getString("statusLoad"),
+                JsonPath.from(KafkaHelper.awaitRaw(BATM_ZOD_IN_BATM_TRANS_AGR_ZOD_RESULT, KafkaConditions.containsAll(transparentId), Duration.ofSeconds(timeout))).getString("statusLoad"),
                 "SUCCESS",
                 "error2");
 

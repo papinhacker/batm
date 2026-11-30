@@ -24,6 +24,9 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
+import ru.vtb.core.utils.kafka.Described;
+import java.time.Duration;
+import ru.vtb.api.common.utils.KafkaConditions;
 
 import static ru.vtb.core.data.static_data.KafkaTopic.*;
 import static ru.vtb.core.data.static_data.MapsKeysConstants.*;
@@ -132,7 +135,7 @@ public class BatmAccRouteS3Tests extends BaseAPIState {
                 "completed",
                 "В бд неверно записалось поле 'status'");
 
-        var kafkaResponse = (BatmAccRouteS3OutBatmTransAgrResultRootMessage) KafkaHelper.getLastRecord(BATM_ACC_ROUTE_S3_OUT_BATM_TRANS_AGR_RESULT, originalMessageId, long_timeout);
+        var kafkaResponse = awaitAggregatorResult(originalMessageId, long_timeout);
         softAssertEquals(
                 kafkaResponse.getStatus(),
                 "SUCCESS",
@@ -154,7 +157,7 @@ public class BatmAccRouteS3Tests extends BaseAPIState {
 
         String originalMessageId = msg.getMessageId();
 
-        var kafkaResponse = (BatmAccRouteS3OutBatmTransAgrResultRootMessage) KafkaHelper.getLastRecord(BATM_ACC_ROUTE_S3_OUT_BATM_TRANS_AGR_RESULT, originalMessageId, orcTimeout);
+        var kafkaResponse = awaitAggregatorResult(originalMessageId, orcTimeout);
         softAssertEquals(
                 kafkaResponse.getStatus(),
                 "FAILURE",
@@ -182,7 +185,7 @@ public class BatmAccRouteS3Tests extends BaseAPIState {
         KafkaHelper.sendMessage(BATM_ACC_ROUTE_S3_IN_BATM_TRANS_AGR_DATA, CommonHelper.serializeToJsonStringIgnoringNullableFields(accRouteS3msg));
 
         String originalMessageId = accRouteS3msg.getMessageId();
-        var kafkaResponse = (BatmAccRouteS3OutBatmTransAgrResultRootMessage) KafkaHelper.getLastRecord(BATM_ACC_ROUTE_S3_OUT_BATM_TRANS_AGR_RESULT, originalMessageId, orcTimeout);
+        var kafkaResponse = awaitAggregatorResult(originalMessageId, orcTimeout);
         softAssertEquals(
                 kafkaResponse.getStatus(),
                 "SUCCESS",
@@ -217,7 +220,7 @@ public class BatmAccRouteS3Tests extends BaseAPIState {
         softAssertEquals(csvList.get(csvList.size() - 1)[1], Integer.toString(csvList.size() - 2),
                 "Проверяющее число в футере файла должно быть равно количеству строк трнзакций");
 
-        var kafkaResponse2 = (BatmZodInBatmAccRouteS3LoadResultRootMessage) KafkaHelper.getLastRecord(BATM_ZOD_IN_BATM_ACC_ROUTE_S3_LOAD_RESULT, zodMsg.getMessageId(), orcTimeout);
+        var kafkaResponse2 = awaitZodLoadResult(zodMsg.getMessageId(), orcTimeout);
         softAssertEquals(
                 kafkaResponse2.getStatus(),
                 "SUCCESS",
@@ -239,7 +242,7 @@ public class BatmAccRouteS3Tests extends BaseAPIState {
 
         String originalMessageId = accRouteS3msg.getMessageId();
 
-        String kafkaResponse = (String) KafkaHelper.getLastRecord(BATM_ACC_ROUTE_S3_OUT_BATM_TRANS_AGR_RESULT, originalMessageId, long_timeout * 3);
+        String kafkaResponse = KafkaHelper.awaitRaw(BATM_ACC_ROUTE_S3_OUT_BATM_TRANS_AGR_RESULT, KafkaConditions.containsAll(originalMessageId), Duration.ofSeconds(long_timeout * 3));
         softAssertEquals(
                 CommonHelper.deserializeJsonToObject(kafkaResponse, BatmAccRouteS3OutBatmTransAgrResultRootMessage.class).getStatus(),
                 "SUCCESS",
@@ -268,7 +271,7 @@ public class BatmAccRouteS3Tests extends BaseAPIState {
         softAssertEquals(firstBodies, secondBodies,
                 "Второй файл должен содержать те же транзакции, что и первый");
 
-        var kafkaResponse2 = (BatmZodInBatmAccRouteS3LoadResultRootMessage) KafkaHelper.getLastRecord(BATM_ZOD_IN_BATM_ACC_ROUTE_S3_LOAD_RESULT, zodMsg.getMessageId(), orcTimeout);
+        var kafkaResponse2 = awaitZodLoadResult(zodMsg.getMessageId(), orcTimeout);
         softAssertEquals(
                 kafkaResponse2.getStatus(),
                 "SUCCESS",
@@ -318,7 +321,7 @@ public class BatmAccRouteS3Tests extends BaseAPIState {
         }
 
         for (String originalMessageId : messageIds) {
-            String kafkaResponse = (String) KafkaHelper.getLastRecord(BATM_ACC_ROUTE_S3_OUT_BATM_TRANS_AGR_RESULT, originalMessageId, long_timeout * 7);
+            String kafkaResponse = KafkaHelper.awaitRaw(BATM_ACC_ROUTE_S3_OUT_BATM_TRANS_AGR_RESULT, KafkaConditions.containsAll(originalMessageId), Duration.ofSeconds(long_timeout * 7));
             softAssertEquals(JsonPath.from(kafkaResponse).getString("body.status"), "SUCCESS",
                     "В json пришёл неверный статус код");
         }
@@ -346,12 +349,24 @@ public class BatmAccRouteS3Tests extends BaseAPIState {
         softAssertEquals(csvList.get(csvList.size() - 1)[1], Integer.toString(expectedBodies.size()),
                 "Кол-во транзакций в файле должно быть равно кол-ву отправ транзакций");
 
-        var kafkaResponse = (BatmAccRouteS3OutBatmTransAgrResultRootMessage) KafkaHelper.getLastRecord(BATM_ACC_ROUTE_S3_OUT_BATM_TRANS_AGR_RESULT, zodMsg.getMessageId(), long_timeout * 3);
+        var kafkaResponse = awaitAggregatorResult(zodMsg.getMessageId(), long_timeout * 3);
         softAssertEquals(
                 kafkaResponse.getStatus(),
                 "SUCCESS",
                 "В json пришёл неверный статус код");
 
         softAssertAll();
+    }
+
+    private BatmAccRouteS3OutBatmTransAgrResultRootMessage awaitAggregatorResult(String originalMessageId, long timeoutInSecs) {
+        return KafkaHelper.await(BATM_ACC_ROUTE_S3_OUT_BATM_TRANS_AGR_RESULT, BatmAccRouteS3OutBatmTransAgrResultRootMessage.class,
+                Described.of("originalMessageId=" + originalMessageId, m -> originalMessageId.equals(m.getOriginalMessageId())),
+                Duration.ofSeconds(timeoutInSecs));
+    }
+
+    private BatmZodInBatmAccRouteS3LoadResultRootMessage awaitZodLoadResult(String originalMessageId, long timeoutInSecs) {
+        return KafkaHelper.await(BATM_ZOD_IN_BATM_ACC_ROUTE_S3_LOAD_RESULT, BatmZodInBatmAccRouteS3LoadResultRootMessage.class,
+                Described.of("originalMessageId=" + originalMessageId, m -> originalMessageId.equals(m.getOriginalMessageId())),
+                Duration.ofSeconds(timeoutInSecs));
     }
 }
