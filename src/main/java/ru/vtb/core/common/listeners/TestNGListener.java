@@ -7,6 +7,7 @@ import org.testng.xml.XmlSuite;
 import ru.vtb.core.common.Log;
 import ru.vtb.core.common.RetryAnalyzer;
 import ru.vtb.core.utils.kafka.KafkaRuntimeRegistry;
+import ru.vtb.core.utils.sql.DataSources;
 
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
@@ -57,7 +58,11 @@ public class TestNGListener implements ITestListener, ISuiteListener, IInvokedMe
 
     @Override
     public void onFinish(ISuite suite) {
-        KafkaRuntimeRegistry.stop();
+        try {
+            KafkaRuntimeRegistry.stop();
+        } finally {
+            DataSources.closeAll();
+        }
     }
 
     @Override
