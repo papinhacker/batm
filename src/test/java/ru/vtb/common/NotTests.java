@@ -17,6 +17,7 @@ import ru.vtb.core.data.static_data.dto.TransactionDto;
 import ru.vtb.core.models.kafka.batm_clearing_out_batm_trans_data.BatmClearingOutBatmTransAgrDataRootMessage;
 import ru.vtb.core.models.kafka.batm_clearing_out_batm_trans_data.TransactionsItem;
 import ru.vtb.core.utils.*;
+import ru.vtb.core.utils.sql.Database;
 import ru.vtb.core.utils.sql.SQLHelper;
 
 import java.io.File;
@@ -446,7 +447,7 @@ public class NotTests extends BaseAPIState {
                 and currency_code = '643'
                 and trans_type = '%s'
                 """;
-        return new SQLHelper("batm_transactions_agr").getFirstFieldFromDB(query.formatted(mask, transType));
+        return new SQLHelper(Database.BATM_TRANSACTIONS_AGR).queryFirstField(query.formatted(mask, transType));
     }
 
     private static String getNotCorpNzrAccNum(String mask, String transType, String atmId) {
@@ -458,7 +459,7 @@ public class NotTests extends BaseAPIState {
                 and a.trans_type = '%s'
                 and da.atm_id = '%s'
                 """;
-        return new SQLHelper("batm_transactions_agr").getFirstFieldFromDB(query.formatted(mask, transType, atmId));
+        return new SQLHelper(Database.BATM_TRANSACTIONS_AGR).queryFirstField(query.formatted(mask, transType, atmId));
     }
 
     private static String getTerminalAccNum(String atmId) {
@@ -466,7 +467,7 @@ public class NotTests extends BaseAPIState {
                 select account_number  from devices_acc da where currency_code = '643'
                 and atm_id = '%s'
                 """;
-        return new SQLHelper("batm_transactions_agr").getFirstFieldFromDB(query.formatted(atmId));
+        return new SQLHelper(Database.BATM_TRANSACTIONS_AGR).queryFirstField(query.formatted(atmId));
     }
 
     private static Map<String, Object> getBranches(String atmId) {
@@ -475,6 +476,6 @@ public class NotTests extends BaseAPIState {
                 inner join branch_map bm on da.base_branch =bm.branch_5
                 where da.atm_id='%s' and da.currency_code ='643'
                 """;
-        return new SQLHelper("batm_transactions_agr").getRowLinesFromDB(query.formatted(atmId)).get(0);
+        return new SQLHelper(Database.BATM_TRANSACTIONS_AGR).query(query.formatted(atmId)).get(0);
     }
 }
