@@ -9,6 +9,8 @@ import ru.vtb.core.utils.CommonHelper;
 import ru.vtb.core.utils.DBHelper;
 import ru.vtb.core.utils.KafkaHelper;
 import ru.vtb.data_providers.BatmBinDP;
+import ru.vtb.api.common.utils.KafkaConditions;
+import java.time.Duration;
 
 import static ru.vtb.core.data.static_data.KafkaTopic.SOLAR_OUT_RUN_JOB;
 import static ru.vtb.core.data.static_data.S3Constants.BATM_OUTPUT_BIN;
@@ -52,7 +54,7 @@ public class BatmBinTests extends BaseAPIState {
 
         s3Service.putObject(IF_BATM_WAY_IN, BATM_OUTPUT_BIN, BinHelper.getBinFileReference(filename));
 
-        String status = JsonPath.from((String) KafkaHelper.getLastRecord(SOLAR_OUT_RUN_JOB, filename, long_timeout))
+        String status = JsonPath.from(KafkaHelper.awaitRaw(SOLAR_OUT_RUN_JOB, KafkaConditions.containsAll(filename), Duration.ofSeconds(long_timeout)))
                 .getString("body.job.status");
 
         softAssertEquals(status, "SUCCESS", "Событие в кафке имеет неверный статус");

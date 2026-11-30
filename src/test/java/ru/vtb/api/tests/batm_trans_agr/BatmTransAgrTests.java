@@ -18,6 +18,9 @@ import ru.vtb.core.utils.*;
 
 import java.io.File;
 import java.util.*;
+import ru.vtb.api.common.utils.KafkaConditions;
+import java.time.Duration;
+import ru.vtb.core.utils.kafka.Described;
 
 import static ru.vtb.core.data.static_data.B2LMask._298cto;
 import static ru.vtb.core.data.static_data.KafkaTopic.*;
@@ -33,14 +36,19 @@ public class BatmTransAgrTests extends BaseAPIState {
         checkClearingData(incomingJson);
 
         var randomTrans = CommonHelper.getRandomFromList(incomingJson.getTransactions());
-        var step3resp = (BatmAccRouteS3InBatmTransAgrDataRootMessage) KafkaHelper.getLastRecord(BATM_ACC_ROUTE_IN_BATM_TRANS_S3_DATA,
-                randomTrans.getRrn() + randomTrans.getAuthCode(), long_timeout);
+        String aggregationKey = randomTrans.getRrn() + randomTrans.getAuthCode();
+        var step3resp = KafkaHelper.await(BATM_ACC_ROUTE_IN_BATM_TRANS_S3_DATA, BatmAccRouteS3InBatmTransAgrDataRootMessage.class,
+                Described.of("transactions[].aggregationId содержит " + aggregationKey,
+                        m -> m.getTransactions() != null && m.getTransactions().stream()
+                                .anyMatch(t -> t.getAggregationId() != null && t.getAggregationId().contains(aggregationKey))),
+                Duration.ofSeconds(long_timeout));
 
         checkSemiTransactions(incomingJson, step3resp);
         CommonHelper.waitForValueChangeAndGet(() ->
                 DBHelper.TransAgr.getTransactionsMetaData(incomingJson.getMessageId()), orcTimeout);
 
-        String respJson = (String) KafkaHelper.getLastRecord(BATM_ACC_ROUTE_OUT_BATM_TRANS_S3_RESULT, step3resp.getMessageId(), long_timeout);
+        String respJson = KafkaHelper.awaitRaw(BATM_ACC_ROUTE_OUT_BATM_TRANS_S3_RESULT,
+                KafkaConditions.containsAll(step3resp.getMessageId()), Duration.ofSeconds(long_timeout));
         softAssertEquals(JsonPath.from(respJson).getString("body.status"), "SUCCESS",
                 "Сервис BATM-ACC-ROUTE-S3 вернул неверный статус о получении полупроводок");
 
@@ -93,10 +101,11 @@ public class BatmTransAgrTests extends BaseAPIState {
         String device = "LA151190";
 
         String b2lFilename = B2LHelper.generateBase2LikeFileName(_298cto);
-        File b2lFIle = B2LHelper.generateBase2LikeFile(b2lFilename,
-                List.of(B2LHelper.getNewWithdrawTransactionReference(Map.of(TERMINAL_ID, device))));
+        TransactionDto withdraw = B2LHelper.getNewWithdrawTransactionReference(Map.of(TERMINAL_ID, device));
+        File b2lFIle = B2LHelper.generateBase2LikeFile(b2lFilename, List.of(withdraw));
         s3Service.putObject(IF_BATM_WAY_IN, BATM_OUTPUT, b2lFIle);
-        var myJson = (BatmClearingOutBatmTransAgrDataRootMessage) KafkaHelper.getLastRecord(BATM_CLEARING_OUT_BATM_TRANS_AGR_DATA, b2lFilename, long_timeout);
+        var myJson = KafkaHelper.await(BATM_CLEARING_OUT_BATM_TRANS_AGR_DATA, BatmClearingOutBatmTransAgrDataRootMessage.class,
+                KafkaConditions.clearingWithAnyRrn(KafkaConditions.rrnsOfTransactions(List.of(withdraw))), Duration.ofSeconds(long_timeout));
         String step1Id = myJson.getTransactions().get(0).getId();
 
         var step2 = DBHelper.TransAgrSrv.getClearingData(step1Id);
@@ -111,6 +120,9 @@ public class BatmTransAgrTests extends BaseAPIState {
 
         var step5 = DBHelper.TransAgrSrv.getAccountingGpData(step3Id);
 
+        // TODO вопрос: шаги 6–15 пока на старых методах — в таблице миграции (docs/kafka-design.md, раздел 7) не задано,
+        //  по какому полю модели каждого топика искать (step1Id/step3Id/instrId → transId/transactionId/instructionId?)
+        //  и в каком поле статус у REPORT_IN (status/gpStatus/ppksStatus для "Ok").
         var step6 = (BatmAccRoutePpInBatmTransPpDataRootMessage) KafkaHelper.getFirstRecord(BATM_ACC_ROUTE_PP_IN_BATM_TRANS_PP_DATA, step3Id, timeout);
 
         var step7_1 = (BatmTransOutBatmDpInstRootMessage) KafkaHelper.getFirstRecord(BATM_TRANS_OUT_BATM_DP_INST, List.of(step1Id, "New"), timeout);

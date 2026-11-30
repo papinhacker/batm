@@ -24,6 +24,8 @@ import ru.vtb.core.utils.KafkaHelper;
 import java.text.SimpleDateFormat;
 import java.util.Map;
 import java.util.UUID;
+import ru.vtb.core.utils.kafka.Described;
+import java.time.Duration;
 
 import static ru.vtb.core.data.static_data.KafkaTopic.*;
 
@@ -48,8 +50,10 @@ public class BatmAccTests extends BaseAPIState {
         var msg = BatmAccInBatmDevicesAccMessageGenerator.generate();
         KafkaHelper.sendMessage(BATM_ACC_IN_BATM_DEVICES_ACC, msg);
 
-        var actual = (BatmAccOutBatmTransAccRootMessage)
-                KafkaHelper.getLastRecord(BATM_ACC_OUT_BATM_TRANS_ACC, msg.getAccounts().get(0).getNumber(), orcTimeout);
+        String accountNumber = msg.getAccounts().get(0).getNumber();
+        var actual = KafkaHelper.await(BATM_ACC_OUT_BATM_TRANS_ACC, BatmAccOutBatmTransAccRootMessage.class,
+                Described.of("account=" + accountNumber, m -> accountNumber.equals(m.getAccount())),
+                Duration.ofSeconds(orcTimeout));
         actual.setMessageId(null);
         var exp = BatmAccOutBatmTransAccRootMessageGenerator.convertFromBatmAccInBatmDevicesAccRootMessage(msg);
         exp.setMessageId(null);
@@ -96,8 +100,9 @@ public class BatmAccTests extends BaseAPIState {
                 .build();
         KafkaHelper.sendMessage(BATM_ACC_IN_BATM_TRANS_REVERSAL, msg2);
 
-        var act = (BatmAccOutBatmTransReversalResultRootMessage)
-                KafkaHelper.getLastRecord(BATM_ACC_OUT_BATM_TRANS_REVERSAL_RESULT, msg.getAtmId(), long_timeout);
+        var act = KafkaHelper.await(BATM_ACC_OUT_BATM_TRANS_REVERSAL_RESULT, BatmAccOutBatmTransReversalResultRootMessage.class,
+                Described.of("originalMessageId=" + msg2.getMessageId(), m -> msg2.getMessageId().equals(m.getOriginalMessageId())),
+                Duration.ofSeconds(long_timeout));
         var data = DBHelper.BatmAcc.getAccountDataFromBatmAcc(msg.getAccountNumber(), msg.getAtmId());
         var exp = BatmAccOutBatmTransReversalResultRootMessageGenerator.generateFromDbSource(data, msg2.getMessageId());
         softAssertEquals(
@@ -158,7 +163,9 @@ public class BatmAccTests extends BaseAPIState {
                 .build();
         KafkaHelper.sendMessage(BATM_ACC_IN_BATM_TRANS_REVERSAL, msg3);
 
-        var act = (BatmAccOutBatmTransReversalResultRootMessage) KafkaHelper.getLastRecord(BATM_ACC_OUT_BATM_TRANS_REVERSAL_RESULT, msg.getAccountId(), long_timeout);
+        var act = KafkaHelper.await(BATM_ACC_OUT_BATM_TRANS_REVERSAL_RESULT, BatmAccOutBatmTransReversalResultRootMessage.class,
+                Described.of("originalMessageId=" + msg3.getMessageId(), m -> msg3.getMessageId().equals(m.getOriginalMessageId())),
+                Duration.ofSeconds(long_timeout));
         var data = DBHelper.BatmAcc.getAccountHistoryDataFromBatmAcc(msg.getAccountNumber(), msg.getAtmId());
         var exp = BatmAccOutBatmTransReversalResultRootMessageGenerator.generateFromDbSource(data, msg3.getMessageId());
         softAssertEquals(

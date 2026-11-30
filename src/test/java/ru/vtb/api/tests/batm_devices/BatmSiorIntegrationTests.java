@@ -24,6 +24,8 @@ import ru.vtb.data_providers.BatmDevicesDP;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.time.Duration;
+import ru.vtb.core.utils.kafka.Described;
 
 import static ru.vtb.core.data.static_data.KafkaTopic.*;
 import static ru.vtb.core.data.static_data.MapsKeysConstants.*;
@@ -45,7 +47,8 @@ public class BatmSiorIntegrationTests extends BaseAPIState {
                 body,
                 "В БД не создалась запись полученного договора");
 
-        var kafkaResponse = (BatmClearingInBatmDevicesAtmRootMessage) KafkaHelper.getLastRecord(BATM_CLEARING_IN_BATM_DEVICES_ATM, id, timeout);
+        var kafkaResponse = KafkaHelper.await(BATM_CLEARING_IN_BATM_DEVICES_ATM, BatmClearingInBatmDevicesAtmRootMessage.class,
+                Described.of("atmId=" + id, m -> id.equals(m.getAtmId())), Duration.ofSeconds(timeout));
 
         softAssertEquals(
                 kafkaResponse.getAtmId(),
@@ -58,9 +61,8 @@ public class BatmSiorIntegrationTests extends BaseAPIState {
         softAssertNotNull(kafkaResponse.getLocationType(),
                 "В топик помещено сообщение без инициализированного поля 'locationType'");
 
-        var dpMsg = (BatmDpInBatmDevicesAtmRootMessage) KafkaHelper.getLastRecord(BATM_DP_IN_BATM_DEVICES_ATM,
-                id,
-                timeout);
+        var dpMsg = KafkaHelper.await(BATM_DP_IN_BATM_DEVICES_ATM, BatmDpInBatmDevicesAtmRootMessage.class,
+                Described.of("id=" + id, m -> id.equals(m.getId())), Duration.ofSeconds(timeout));
         dpMsg.setUpdateTime(null);
         softAssertEquals(dpMsg, BatmDpInBatmDevicesAtmRootMessageGenerator.generate(incomingMessage),
                 "В топик 'batm_dp-in-batm_devices-atm' не пришло сообщение");
@@ -128,10 +130,8 @@ public class BatmSiorIntegrationTests extends BaseAPIState {
         softAssertEquals(deviceData.get("location_type"), "Y",
                 "Поле 'location_type' неверно записалось в бд");
 
-        var kafkaResponse = (BatmClearingInBatmDevicesAtmRootMessage) KafkaHelper.getLastRecord(
-                BATM_CLEARING_IN_BATM_DEVICES_ATM,
-                id,
-                timeout);
+        var kafkaResponse = KafkaHelper.await(BATM_CLEARING_IN_BATM_DEVICES_ATM, BatmClearingInBatmDevicesAtmRootMessage.class,
+                Described.of("atmId=" + id, m -> id.equals(m.getAtmId())), Duration.ofSeconds(timeout));
 
         softAssertEquals(
                 kafkaResponse,
@@ -161,10 +161,8 @@ public class BatmSiorIntegrationTests extends BaseAPIState {
         softAssertEquals(deviceData.get("location_type"), "Y",
                 "Поле 'location_type' неверно записалось в бд");
 
-        var kafkaResponse = (BatmClearingInBatmDevicesAtmRootMessage) KafkaHelper.getLastRecord(
-                BATM_CLEARING_IN_BATM_DEVICES_ATM,
-                id,
-                timeout);
+        var kafkaResponse = KafkaHelper.await(BATM_CLEARING_IN_BATM_DEVICES_ATM, BatmClearingInBatmDevicesAtmRootMessage.class,
+                Described.of("atmId=" + id, m -> id.equals(m.getAtmId())), Duration.ofSeconds(timeout));
 
         softAssertEquals(
                 kafkaResponse,
@@ -193,10 +191,8 @@ public class BatmSiorIntegrationTests extends BaseAPIState {
         softAssertEquals(deviceData.get("location_type"), "N",
                 "Поле 'location_type' неверно записалось в бд");
 
-        var kafkaResponse = (BatmClearingInBatmDevicesAtmRootMessage) KafkaHelper.getLastRecord(
-                BATM_CLEARING_IN_BATM_DEVICES_ATM,
-                id,
-                timeout);
+        var kafkaResponse = KafkaHelper.await(BATM_CLEARING_IN_BATM_DEVICES_ATM, BatmClearingInBatmDevicesAtmRootMessage.class,
+                Described.of("atmId=" + id, m -> id.equals(m.getAtmId())), Duration.ofSeconds(timeout));
 
         softAssertEquals(
                 kafkaResponse,
@@ -220,6 +216,9 @@ public class BatmSiorIntegrationTests extends BaseAPIState {
         softAssertTrue(DBHelper.Devices.getDeviceHistoryDataByDeviceID(id).get("code_status").toString().matches("[017]"),
                 "Поле 'code_status' неверно записалось в БД");
 
+        // TODO вопрос: нужен ответ на второе (дублирующее) сообщение, но оно отличается от первого только заголовком.
+        //  Сколько ответов приходит в batm_acc-in-batm_devices-acc на пару и связан ли их messageId с заголовком входного?
+        //  До ответа поиск остаётся на старом методе (по id).
         var kafkaResponse = (BatmAccInBatmDevicesAccRootMessage) KafkaHelper.getLastRecord(BATM_ACC_IN_BATM_DEVICES_ACC, id, long_timeout);
 
         checkToBatmAccMessage(msg, kafkaResponse);
@@ -243,7 +242,13 @@ public class BatmSiorIntegrationTests extends BaseAPIState {
         softAssertTrue(DBHelper.Devices.getDeviceHistoryDataByDeviceID(id).get("code_status").toString().matches("[017]"),
                 "Поле 'code_status' неверно записалось в БД");
 
-        var kafkaResponse = (BatmAccInBatmDevicesAccRootMessage) KafkaHelper.getLastRecord(BATM_ACC_IN_BATM_DEVICES_ACC, id, long_timeout);
+        // ответ на второе (дублирующее) сообщение: в нём новый номер счёта (в batm_acc номер уходит без '-')
+        String newAccountNumber = msg.getBody().getAccounts().getAccount().get(0).getNumber().replaceAll("-", "");
+        var kafkaResponse = KafkaHelper.await(BATM_ACC_IN_BATM_DEVICES_ACC, BatmAccInBatmDevicesAccRootMessage.class,
+                Described.of("atmId=%s, accounts[].number=%s".formatted(id, newAccountNumber),
+                        m -> id.equals(m.getAtmId()) && m.getAccounts() != null
+                                && m.getAccounts().stream().anyMatch(a -> newAccountNumber.equals(a.getNumber()))),
+                Duration.ofSeconds(long_timeout));
 
         checkToBatmAccMessage(msg, kafkaResponse);
         softAssertAll();
@@ -283,7 +288,13 @@ public class BatmSiorIntegrationTests extends BaseAPIState {
         softAssertTrue(DBHelper.Devices.getDeviceHistoryDataByDeviceID(id).get("code_status").toString().matches("[017]"),
                 "Поле 'code_status' неверно записалось в БД");
 
-        var kafkaResponse = (BatmAccInBatmDevicesAccRootMessage) KafkaHelper.getLastRecord(BATM_ACC_IN_BATM_DEVICES_ACC, id, long_timeout);
+        // ответ на второе (дублирующее) сообщение: в нём добавленный счёт 643 (в batm_acc номер уходит без '-')
+        String addedAccountNumber = accs.get(accs.size() - 1).getNumber().replaceAll("-", "");
+        var kafkaResponse = KafkaHelper.await(BATM_ACC_IN_BATM_DEVICES_ACC, BatmAccInBatmDevicesAccRootMessage.class,
+                Described.of("atmId=%s, accounts[].number=%s".formatted(id, addedAccountNumber),
+                        m -> id.equals(m.getAtmId()) && m.getAccounts() != null
+                                && m.getAccounts().stream().anyMatch(a -> addedAccountNumber.equals(a.getNumber()))),
+                Duration.ofSeconds(long_timeout));
         accs.remove(0);
         accs.remove(0);
 
@@ -333,6 +344,9 @@ public class BatmSiorIntegrationTests extends BaseAPIState {
         KafkaHelper.sendMessage(BATM_IN_SIORUS_DEVICES,
                 serializeToJsonStringIgnoringNullableFields(msg));
 
+        // TODO вопрос: нужен ответ на второе (дублирующее) сообщение, но оно отличается от первого только заголовком.
+        //  Сколько ответов приходит в batm_acc-in-batm_devices-acc на пару и связан ли их messageId с заголовком входного?
+        //  До ответа поиск остаётся на старом методе (по id).
         var kafkaResponse = (BatmAccInBatmDevicesAccRootMessage) KafkaHelper.getLastRecord(BATM_ACC_IN_BATM_DEVICES_ACC, id, long_timeout);
 
         checkToBatmAccMessage(msg, kafkaResponse);

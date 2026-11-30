@@ -18,6 +18,9 @@ import java.util.ArrayList;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
+import ru.vtb.api.common.utils.KafkaConditions;
+import java.time.Duration;
+import ru.vtb.core.utils.kafka.Described;
 
 import static ru.vtb.core.data.static_data.B2LMask.*;
 import static ru.vtb.core.data.static_data.KafkaTopic.*;
@@ -38,10 +41,8 @@ public class BatmClearingTests extends BaseAPIState {
                         VENDOR, "WINCOR_NEW")));
         KafkaHelper.sendMessage(BATM_IN_SIORUS_DEVICES, incomingMessage);
 
-        var response = (BatmClearingInBatmDevicesAtmRootMessage) KafkaHelper.getLastRecord(
-                BATM_CLEARING_IN_BATM_DEVICES_ATM,
-                id,
-                long_timeout);
+        var response = KafkaHelper.await(BATM_CLEARING_IN_BATM_DEVICES_ATM, BatmClearingInBatmDevicesAtmRootMessage.class,
+                Described.of("atmId=" + id, m -> id.equals(m.getAtmId())), Duration.ofSeconds(long_timeout));
         Assert.assertEquals(
                 response.toJson(),
                 """
@@ -84,7 +85,8 @@ public class BatmClearingTests extends BaseAPIState {
     private void checkUfxJson(String b2lFilename) {
         String myUfx = UfxHelper.generateJsonUfxFileFromBase2Like(b2lFilename);
         var myJson = CommonHelper.deserializeJsonToObject(myUfx, BatmClearingOutBatmTransAgrDataRootMessage.class);
-        var clearingJson = (BatmClearingOutBatmTransAgrDataRootMessage) KafkaHelper.getLastRecord(BATM_CLEARING_OUT_BATM_TRANS_AGR_DATA, b2lFilename, long_timeout);
+        var clearingJson = KafkaHelper.await(BATM_CLEARING_OUT_BATM_TRANS_AGR_DATA, BatmClearingOutBatmTransAgrDataRootMessage.class,
+                KafkaConditions.clearingWithAnyRrn(KafkaConditions.rrnsOf(myJson)), Duration.ofSeconds(long_timeout));
 
         var clearingTransactions = clearingJson.getTransactions();
         for (var transaction : clearingTransactions) {
@@ -117,9 +119,10 @@ public class BatmClearingTests extends BaseAPIState {
         s3Service.putObject(IF_BATM_WAY_IN, BATM_OUTPUT, clearingB2lFIle);
 
         String myUfx = UfxHelper.generateJsonUfxFileFromBase2Like(b2lFilename);
-        KafkaHelper.getLastRecord(BATM_CLEARING_OUT_BATM_TRANS_AGR_DATA, b2lFilename, long_timeout);
-
         var myJson = CommonHelper.deserializeJsonToObject(myUfx, BatmClearingOutBatmTransAgrDataRootMessage.class);
+        KafkaHelper.await(BATM_CLEARING_OUT_BATM_TRANS_AGR_DATA, BatmClearingOutBatmTransAgrDataRootMessage.class,
+                KafkaConditions.clearingWithAnyRrn(KafkaConditions.rrnsOf(myJson)), Duration.ofSeconds(long_timeout));
+
         var body = myJson.getTransactions().get(0);
         var clearingData = DBHelper.Clearing.getDataOfClearingTransactions(body.getAuthCode(), body.getRrn());
         softAssertEquals(clearingData.get("trans_date").toString(),
@@ -163,10 +166,12 @@ public class BatmClearingTests extends BaseAPIState {
         List<TransactionsItem> bodies = new LinkedList<>();
         double buff = count / 1000;
         buff = Math.ceil(buff);
-        for (int i = 0; i < buff; i++) {
-            var clearingUfx = (BatmClearingOutBatmTransAgrDataRootMessage) KafkaHelper.getLastRecord(BATM_CLEARING_OUT_BATM_TRANS_AGR_DATA, b2lFilename, long_timeout);
-            bodies.addAll(clearingUfx.getTransactions());
-        }
+        // пачки по 1000 транзакций: ровно ceil(count / 1000) сообщений с транзакциями этого файла (по rrn);
+        // общее ожидание — как раньше суммарно: long_timeout на каждую пачку
+        var packs = KafkaHelper.awaitAll(BATM_CLEARING_OUT_BATM_TRANS_AGR_DATA, BatmClearingOutBatmTransAgrDataRootMessage.class,
+                KafkaConditions.clearingWithAnyRrn(KafkaConditions.rrnsOfUfx(b2lFilename)), (int) buff,
+                Duration.ofSeconds(long_timeout * (long) buff));
+        packs.forEach(pack -> bodies.addAll(pack.getTransactions()));
 
         softAssertEquals(
                 bodies.size(),
@@ -287,13 +292,15 @@ public class BatmClearingTests extends BaseAPIState {
     public void testBATM422() {
         String b2lFilename = B2LHelper.generateBase2LikeFileName(VTB24_038cto);
 
-        File b2lFIle = B2LHelper.generateBase2LikeFile(b2lFilename,
-                B2LHelper.getBundleOfWithdrawalAndWithdrawalReversedAndCashInTransactions(Map.of(
-                        TERMINAL_TYPE, FL_TO_JSON_M_F)));
+        var transactions = B2LHelper.getBundleOfWithdrawalAndWithdrawalReversedAndCashInTransactions(Map.of(
+                        TERMINAL_TYPE, FL_TO_JSON_M_F));
+        File b2lFIle = B2LHelper.generateBase2LikeFile(b2lFilename, transactions);
         s3Service.putObject(IF_BATM_WAY_IN, BATM_OUTPUT, b2lFIle);
 
-        softAssertNull(KafkaHelper.getLastRecord(BATM_CLEARING_OUT_BATM_TRANS_AGR_DATA, List.of(b2lFilename), long_timeout, true),
-                "В топике должно отсутствовать сообщение об обработке файла клиринга");
+        // TODO вопрос: чем подтвердить, что batm_clearing обработал файл (статус в БД или другое событие)?
+        //  Без подтверждения проверка может пройти, если сервис ещё не успел прочитать файл за окно ожидания.
+        KafkaHelper.assertNoMessage(BATM_CLEARING_OUT_BATM_TRANS_AGR_DATA,
+                KafkaConditions.rawClearingWithAnyRrn(KafkaConditions.rrnsOfTransactions(transactions)), Duration.ofSeconds(long_timeout));
 
         softAssertAll();
     }
@@ -331,13 +338,15 @@ public class BatmClearingTests extends BaseAPIState {
     public void testBATM425() {
         String b2lFilename = B2LHelper.generateBase2LikeFileName(D_038cto);
 
-        File b2lFIle = B2LHelper.generateBase2LikeFile(b2lFilename,
-                B2LHelper.getAllTransactionTypes(Map.of(
-                        TERMINAL_TYPE, FL_TO_JSON_M_F)));
+        var transactions = B2LHelper.getAllTransactionTypes(Map.of(
+                        TERMINAL_TYPE, FL_TO_JSON_M_F));
+        File b2lFIle = B2LHelper.generateBase2LikeFile(b2lFilename, transactions);
         s3Service.putObject(IF_BATM_WAY_IN, BATM_OUTPUT, b2lFIle);
 
-        softAssertNull(KafkaHelper.getLastRecord(BATM_CLEARING_OUT_BATM_TRANS_AGR_DATA, List.of(b2lFilename), long_timeout, true),
-                "В топике должно отсутствовать сообщение об обработке файла клиринга");
+        // TODO вопрос: чем подтвердить, что batm_clearing обработал файл (статус в БД или другое событие)?
+        //  Без подтверждения проверка может пройти, если сервис ещё не успел прочитать файл за окно ожидания.
+        KafkaHelper.assertNoMessage(BATM_CLEARING_OUT_BATM_TRANS_AGR_DATA,
+                KafkaConditions.rawClearingWithAnyRrn(KafkaConditions.rrnsOfTransactions(transactions)), Duration.ofSeconds(long_timeout));
         softAssertAll();
     }
 
@@ -346,13 +355,15 @@ public class BatmClearingTests extends BaseAPIState {
     public void testBATM426() {
         String b2lFilename = B2LHelper.generateBase2LikeFileName(OPS_038ctd);
 
-        File b2lFIle = B2LHelper.generateBase2LikeFile(b2lFilename,
-                List.of(B2LHelper.getNewCashInTransactionReference(Map.of(
-                        TERMINAL_TYPE, FL_TO_JSON_M_F))));
+        var transactions = List.of(B2LHelper.getNewCashInTransactionReference(Map.of(
+                        TERMINAL_TYPE, FL_TO_JSON_M_F)));
+        File b2lFIle = B2LHelper.generateBase2LikeFile(b2lFilename, transactions);
         s3Service.putObject(IF_BATM_WAY_IN, BATM_OUTPUT, b2lFIle);
 
-        softAssertNull(KafkaHelper.getLastRecord(BATM_CLEARING_OUT_BATM_TRANS_AGR_DATA, List.of(b2lFilename), long_timeout, true),
-                "В топике должно отсутствовать сообщение об обработке файла клиринга");
+        // TODO вопрос: чем подтвердить, что batm_clearing обработал файл (статус в БД или другое событие)?
+        //  Без подтверждения проверка может пройти, если сервис ещё не успел прочитать файл за окно ожидания.
+        KafkaHelper.assertNoMessage(BATM_CLEARING_OUT_BATM_TRANS_AGR_DATA,
+                KafkaConditions.rawClearingWithAnyRrn(KafkaConditions.rrnsOfTransactions(transactions)), Duration.ofSeconds(long_timeout));
         softAssertAll();
     }
 
