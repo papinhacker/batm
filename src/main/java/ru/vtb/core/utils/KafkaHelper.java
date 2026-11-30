@@ -1,7 +1,5 @@
 package ru.vtb.core.utils;
 
-import org.apache.commons.lang3.RandomStringUtils;
-import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.producer.ProducerRecord;
 import org.apache.kafka.clients.producer.RecordMetadata;
 import org.awaitility.Awaitility;
@@ -9,12 +7,17 @@ import org.awaitility.core.ConditionTimeoutException;
 import org.testng.Assert;
 import ru.vtb.core.common.Log;
 import ru.vtb.core.data.static_data.KafkaTopic;
+import ru.vtb.core.utils.kafka.KafkaClusterRuntime;
+import ru.vtb.core.utils.kafka.KafkaMessage;
+import ru.vtb.core.utils.kafka.KafkaRuntimeRegistry;
+import ru.vtb.core.utils.kafka.KafkaSearch;
+import ru.vtb.core.utils.kafka.TopicStore;
+import ru.vtb.core.common.EnvConstants;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
-import java.util.Optional;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
@@ -22,11 +25,76 @@ import java.util.function.Predicate;
 
 public class KafkaHelper {
 
-    protected static final KafkaClient BATM_KAFKA = new KafkaClient().addConfig(Map.of(ConsumerConfig.GROUP_ID_CONFIG,
-            "Test Automation Consumer - " + RandomStringUtils.insecure().nextAlphabetic(10)));
+    private static volatile KafkaSearch search;
 
     private KafkaHelper() {
     }
+
+    /* ******************************************************************************************
+     *  Новый API поиска (docs/kafka-design.md, раздел 6). Ищет среди всех сообщений с начала прогона,
+     *  возвращает последнее по timestamp; при таймауте — ошибка с диагностикой и вложением Allure.
+     * ******************************************************************************************/
+
+    /**
+     * @return последнее (по timestamp) сообщение типа T, удовлетворяющее условию; сообщения, которые не
+     * десериализуются в T, пропускаются (и показываются в тексте ошибки при таймауте)
+     */
+    public static <T> T await(KafkaTopic topic, Class<T> type, Predicate<T> condition, Duration timeout) {
+        return search().await(target(topic), type, condition, timeout);
+    }
+
+    /**
+     * @return ровно expectedCount сообщений типа T по условию (в порядке timestamp); меньше за таймаут или больше — падение
+     */
+    public static <T> List<T> awaitAll(KafkaTopic topic, Class<T> type, Predicate<T> condition, int expectedCount, Duration timeout) {
+        return search().awaitAll(target(topic), type, condition, expectedCount, timeout);
+    }
+
+    /**
+     * @return текст последнего (по timestamp) сообщения, удовлетворяющего условию
+     */
+    public static String awaitRaw(KafkaTopic topic, Predicate<String> condition, Duration timeout) {
+        return search().awaitRaw(target(topic), condition, timeout);
+    }
+
+    /**
+     * Падает, если за окно ожидания (или раньше, с начала прогона) в топике есть подходящее сообщение.
+     *
+     * @param window явное окно ожидания, обязательно
+     */
+    public static void assertNoMessage(KafkaTopic topic, Predicate<String> condition, Duration window) {
+        search().assertNoMessage(target(topic), condition, window);
+    }
+
+    private static KafkaSearch.Target target(KafkaTopic topic) {
+        TopicStore store = storeOf(topic);
+        return new KafkaSearch.Target(topic.getTopicName(), topic.getCluster().getConfigName(), store, () -> readingError(topic));
+    }
+
+    private static KafkaSearch search() {
+        KafkaSearch current = search;
+        if (current == null) {
+            synchronized (KafkaHelper.class) {
+                if (search == null) {
+                    String lastN = EnvConstants.getProperty("kafka.report.last.n");
+                    int n;
+                    try {
+                        n = lastN == null || lastN.isBlank() ? 10 : Integer.parseInt(lastN.trim());
+                    } catch (NumberFormatException e) {
+                        throw new IllegalStateException("Некорректное значение 'kafka.report.last.n': '%s'".formatted(lastN), e);
+                    }
+                    search = new KafkaSearch(Duration.ofMillis(200), n, KafkaSearch.Reporter.ALLURE, new ObjectMapper(),
+                            java.time.Clock.systemUTC());
+                }
+                current = search;
+            }
+        }
+        return current;
+    }
+
+    /* ******************************************************************************************
+     *  Старые методы (удалить в 2.5)
+     * ******************************************************************************************/
 
     private enum SearchStrategy {
         NONE,
@@ -93,38 +161,64 @@ public class KafkaHelper {
         }
     }
 
+    /**
+     * Старое поведение поверх нового хранилища (временно, до перехода на await*): сообщение, уже возвращённое
+     * одним из старых методов, им повторно не возвращается — оно отмечается, а не удаляется
+     * (новые методы поиска видят все сообщения). FIRST/LAST — по timestamp сообщения.
+     */
     private static String getRecord(KafkaTopic topic, Predicate<String> condition, long timeout, SearchStrategy searchStrategy) {
-        if (!KafkaClient.isReadingStarted(topic.getCluster())) {
+        TopicStore store = storeOf(topic);
+        Predicate<KafkaMessage> byValue = message -> message.value() != null && condition.test(message.value());
+        waitForMessage(topic, store, byValue, timeout);
+        failIfReadingBroken(topic);
+        TopicStore.Order order = switch (searchStrategy) {
+            case LAST -> TopicStore.Order.LAST;
+            case FIRST -> TopicStore.Order.FIRST;
+            case NONE -> TopicStore.Order.ANY;
+        };
+        return store.takeUnmarked(byValue, order).map(KafkaMessage::value).orElse(null);
+    }
+
+    /**
+     * @return хранилище топика; тест падает, если чтение кластера не запущено или остановилось с ошибкой
+     */
+    private static TopicStore storeOf(KafkaTopic topic) {
+        failIfReadingBroken(topic);
+        KafkaClusterRuntime runtime = KafkaRuntimeRegistry.runtime(topic.getCluster());
+        TopicStore store = runtime == null ? null : runtime.store(topic.getTopicName());
+        if (store == null) {
             Assert.fail("Топик '%s' не читается: не запущено чтение Kafka-кластера '%s' (проверьте свойство '%s')".formatted(
                     topic.getTopicName(), topic.getCluster(), topic.getCluster().getBootstrapServersPropertyKey()));
         }
-        Map<Long, String> current = topic.getTopicMap();
-        waitForMessage(current, condition, timeout);
-        var stream = current.entrySet().stream().filter(e -> condition.test(e.getValue()));
-        Optional<Map.Entry<Long, String>> entry;
-        switch (searchStrategy) {
-            case LAST -> entry = stream.max(Map.Entry.comparingByKey());
-            case FIRST -> entry = stream.min(Map.Entry.comparingByKey());
-            case NONE -> entry = stream.findAny();
-            default -> throw new IllegalStateException("Unexpected value: " + searchStrategy);
-        }
-        if (entry.isPresent()) {
-            var buff = entry.get();
-            current.remove(buff.getKey(), buff.getValue());
-            return buff.getValue();
-        }
-        return null;
+        return store;
     }
 
-    private static void waitForMessage(Map<Long, String> map, Predicate<String> condition, long timeout) {
+    /**
+     * Роняет тест, если чтение топиков кластера, к которому относится топик, остановилось с ошибкой.
+     */
+    private static void failIfReadingBroken(KafkaTopic topic) {
+        Throwable error = readingError(topic);
+        if (error != null) {
+            Assert.fail("Топик '%s' не читается: чтение Kafka-кластера '%s' остановлено из-за ошибки: %s"
+                    .formatted(topic.getTopicName(), topic.getCluster(), error), error);
+        }
+    }
+
+    private static Throwable readingError(KafkaTopic topic) {
+        KafkaClusterRuntime runtime = KafkaRuntimeRegistry.runtime(topic.getCluster());
+        return runtime == null ? null : runtime.getError();
+    }
+
+    private static void waitForMessage(KafkaTopic topic, TopicStore store, Predicate<KafkaMessage> condition, long timeout) {
         try {
+            // ожидание прерывается и при падении чтения кластера — тест не ждёт весь таймаут впустую
             Awaitility.await()
                     .pollInSameThread()
                     .timeout(Duration.ofSeconds(timeout))
                     .pollInterval(1, TimeUnit.SECONDS)
-                    .until(() -> map.values().stream().anyMatch(condition));
+                    .until(() -> readingError(topic) != null || store.anyMatch(condition, true));
         } catch (ConditionTimeoutException ignored) {
-
+            // не найдено за таймаут: вызывающий метод решает, падать (Assert.fail) или вернуть null (needFail)
         }
     }
 
@@ -142,11 +236,16 @@ public class KafkaHelper {
             message = CommonHelper.serializeToJsonStringIgnoringNullableFields(object);
         }
         Log.step("Отправляем сообщение '%s' в топик '%s'".formatted(message, topic.getTopicName()));
+        KafkaSearch.Reporter.ALLURE.attach("Kafka → " + topic.getTopicName(), "text/plain", message);
         Future<RecordMetadata> future = null;
-        try (var producer = BATM_KAFKA.createProducer()) {
-            future = producer.send(new ProducerRecord<>(topic.getTopicName(), message));
+        try {
+            // один producer на кластер топика (раньше — новый producer кластера BATM на каждое сообщение)
+            future = KafkaRuntimeRegistry.producer(topic.getCluster()).send(new ProducerRecord<>(topic.getTopicName(), message));
             future.get();
-        } catch (ExecutionException | InterruptedException e) {
+        } catch (ExecutionException e) {
+            Assert.fail(String.format("Не удалось отправить сообщение в топик '%s'", topic.getTopicName()), e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
             Assert.fail(String.format("Не удалось отправить сообщение в топик '%s'", topic.getTopicName()), e);
         }
         return future;

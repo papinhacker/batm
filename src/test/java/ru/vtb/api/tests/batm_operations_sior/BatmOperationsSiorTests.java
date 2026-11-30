@@ -10,7 +10,10 @@ import ru.vtb.core.utils.CommonHelper;
 import ru.vtb.core.utils.DBHelper;
 import ru.vtb.core.utils.KafkaHelper;
 
-import java.util.List;
+import ru.vtb.api.common.utils.KafkaConditions;
+import java.time.Duration;
+import ru.vtb.core.utils.kafka.Described;
+import ru.vtb.core.models.kafka.batm_out_siorus_instruction.BatmOutSiorusInstructionRootMessage;
 
 import static ru.vtb.core.data.static_data.KafkaTopic.*;
 
@@ -38,6 +41,8 @@ public class BatmOperationsSiorTests extends BaseAPIState {
                 "Accepted",
                 "В таблицу 'financial_transaction' записался неверный статус операции");
 
+        // TODO вопрос: поле messageId в batm_acc_route_pp-in-batm_oper_sior-pp_data — это messageId входящей инструкции?
+        //  До ответа поиск остаётся на старом методе (подстрока msgId).
         var kafkaResp = (BatmAccRoutePpInBatmOperSiorPpDataRootJson) KafkaHelper.getLastRecord(BATM_ACC_ROUTE_PP_IN_BATM_OPER_SIOR_PP_DATA, msgId, long_timeout);
         kafkaResp.setTransactionId(null);
         kafkaResp.setDescription(null);
@@ -48,8 +53,8 @@ public class BatmOperationsSiorTests extends BaseAPIState {
                 "Сервис неврно обработал операцию");
 
         String transId = finTranData.get("id").toString();
-        KafkaHelper.getLastRecord(BATM_ACC_ROUTE_PP_OUT_BATM_OPER_SIOR_PP_RESULT, List.of(transId, "SUCCESS_PP"), long_timeout);
-        KafkaHelper.getLastRecord(BATM_ACC_ROUTE_PP_OUT_BATM_OPER_SIOR_PP_RESULT, List.of(transId, "SUCCESS_GP"), orcTimeout);
+        KafkaHelper.awaitRaw(BATM_ACC_ROUTE_PP_OUT_BATM_OPER_SIOR_PP_RESULT, KafkaConditions.containsAll(transId, "SUCCESS_PP"), Duration.ofSeconds(long_timeout));
+        KafkaHelper.awaitRaw(BATM_ACC_ROUTE_PP_OUT_BATM_OPER_SIOR_PP_RESULT, KafkaConditions.containsAll(transId, "SUCCESS_GP"), Duration.ofSeconds(orcTimeout));
 
         var newFinTranData = DBHelper.OperSior.getFinancialTransactionData(msgId);
         softAssertEquals(newFinTranData.get("status").toString(),
@@ -73,7 +78,8 @@ public class BatmOperationsSiorTests extends BaseAPIState {
         softAssertTrue(Boolean.parseBoolean(newFinInsData.get("sent_to_dp").toString()),
                 "В БД записался неверный статус получения ответа от ГП");
 
-        KafkaHelper.getFirstRecord(BATM_OUT_SIORUS_INSTRUCTION, transId, timeout);
+        KafkaHelper.await(BATM_OUT_SIORUS_INSTRUCTION, BatmOutSiorusInstructionRootMessage.class,
+                Described.of("transactionId=" + transId, m -> transId.equals(m.getTransactionId())), Duration.ofSeconds(timeout));
 
         softAssertAll();
     }
