@@ -145,19 +145,11 @@ public class CommonHelper {
         return supplier.get();
     }
 
-    public static void checkTableIsEmpty(Supplier<?> supplier) {
-        boolean passed = false;
-        try {
-            var res = supplier.get();
-            if (res instanceof List) {
-                passed = ((List<?>) res).isEmpty();
-            } else if (res instanceof Map) {
-                passed = ((Map<?, ?>) res).isEmpty();
-            }
-        } catch (IndexOutOfBoundsException ignored) {
-            passed = true;
-        }
-        if (!passed)
+    /**
+     * @param rows строки результата запроса (список целиком, а не первая строка)
+     */
+    public static void checkTableIsEmpty(List<?> rows) {
+        if (!rows.isEmpty())
             Assert.fail("Таблица, полученная при последнем запросе должна быть пуста");
     }
 

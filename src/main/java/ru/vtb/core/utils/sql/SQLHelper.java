@@ -10,13 +10,16 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Types;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 
 import static org.awaitility.pollinterval.FibonacciPollInterval.fibonacci;
 
@@ -28,26 +31,54 @@ import static org.awaitility.pollinterval.FibonacciPollInterval.fibonacci;
  *     а ошибка SQL во время опроса — сразу исключение;</li>
  *     <li>параметры запроса передаются только varargs {@code params} (таймаут — отдельным Duration).</li>
  * </ul>
+ * <p>
+ * Параметры БД стенда ({@link #SQLHelper(Database)}) передаются как <b>нетипизированные литералы</b>:
+ * значение — строкой ({@code String.valueOf}) через {@code setObject(i, строка, Types.OTHER)}, драйвер PostgreSQL
+ * отправляет такой параметр с типом unspecified, и сервер выводит его тип из контекста (из типа колонки) —
+ * так же, как для литерала {@code '...'} в тексте запроса. Поэтому {@code uuid_col = ?}, {@code numeric_col = ?},
+ * {@code timestamp_col = ?}, {@code bool_col = ?} со строковым значением работают, как раньше работала подстановка
+ * {@code '%s'}. Коллекция — нетипизированный литерал массива {@code {"a","b"}} для {@code col = ANY(?)}.
+ * null не допускается (раньше подставлялась строка 'null') — IllegalArgumentException.
  */
 public class SQLHelper {
 
     private final String dbName;
     private final Supplier<DataSource> dataSource;
+    private final boolean untypedParameters;
 
+    /**
+     * БД стенда (PostgreSQL): параметры — нетипизированные литералы.
+     */
     public SQLHelper(Database database) {
-        this(database.getDbName(), () -> DataSources.get(database));
+        this(database.getDbName(), () -> DataSources.get(database), true);
     }
 
     /**
-     * Для офлайн-тестов: своя БД (например, H2) вместо стенда.
+     * Для офлайн-тестов: своя БД (например, H2) вместо стенда; параметры передаются типизированными
+     * ({@code setObject(i, значение)}).
      */
     public SQLHelper(String dbName, DataSource dataSource) {
-        this(dbName, () -> dataSource);
+        this(dbName, () -> dataSource, false);
     }
 
-    private SQLHelper(String dbName, Supplier<DataSource> dataSource) {
+    private SQLHelper(String dbName, Supplier<DataSource> dataSource, boolean untypedParameters) {
         this.dbName = dbName;
         this.dataSource = dataSource;
+        this.untypedParameters = untypedParameters;
+    }
+
+    /**
+     * Для офлайн-тестов на PostgreSQL: своя БД, параметры — нетипизированные литералы, как у БД стенда.
+     */
+    public static SQLHelper withUntypedParameters(String dbName, DataSource dataSource) {
+        return new SQLHelper(dbName, () -> dataSource, true);
+    }
+
+    /**
+     * @return имя БД (для сообщений об ошибках)
+     */
+    public String getDbName() {
+        return dbName;
     }
 
     /**
@@ -150,17 +181,47 @@ public class SQLHelper {
         return result;
     }
 
-    private static PreparedStatement prepare(Connection connection, String sqlQuery, Object... params) throws SQLException {
+    private PreparedStatement prepare(Connection connection, String sqlQuery, Object... params) throws SQLException {
+        if (untypedParameters) {
+            checkNoNulls(sqlQuery, params);
+        }
         PreparedStatement statement = connection.prepareStatement(sqlQuery);
         try {
             for (int i = 0; i < params.length; i++) {
-                statement.setObject(i + 1, params[i]);
+                if (untypedParameters) {
+                    // Types.OTHER + строка: pgjdbc шлёт параметр с типом unspecified, тип выводит сервер, как для литерала
+                    statement.setObject(i + 1, untypedLiteral(params[i]), Types.OTHER);
+                } else {
+                    statement.setObject(i + 1, params[i]);
+                }
             }
         } catch (SQLException e) {
             statement.close();
             throw e;
         }
         return statement;
+    }
+
+    private void checkNoNulls(String sqlQuery, Object... params) {
+        for (int i = 0; i < params.length; i++) {
+            boolean nullElement = params[i] instanceof Collection<?> collection && collection.stream().anyMatch(e -> e == null);
+            if (params[i] == null || nullElement) {
+                throw new IllegalArgumentException("Параметр %d запроса в БД '%s' — null%s. Запрос: %s. Параметры: %s"
+                        .formatted(i + 1, dbName, nullElement ? " в списке" : "", oneLine(sqlQuery), Arrays.toString(params)));
+            }
+        }
+    }
+
+    /**
+     * @return строка литерала: значение как есть или, для коллекции, литерал массива PostgreSQL {"a","b"}
+     */
+    static String untypedLiteral(Object value) {
+        if (value instanceof Collection<?> collection) {
+            return collection.stream()
+                    .map(e -> "\"" + String.valueOf(e).replace("\\", "\\\\").replace("\"", "\\\"") + "\"")
+                    .collect(Collectors.joining(",", "{", "}"));
+        }
+        return String.valueOf(value);
     }
 
     private RuntimeException sqlError(SQLException e, String sqlQuery, Object... params) {
