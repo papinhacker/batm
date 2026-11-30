@@ -27,7 +27,8 @@ Entity для реальных таблиц генерирует пользов�
   по строковым именам колонок. Подробно — docs/db-migration-status.md.
 - Образец ожидания записи с историей состояний: `BatmDpStreamingTests.awaitOutboxRecord`
   (Awaitility, история изменений строки, при таймауте `Assert.fail` со всеми увиденными состояниями).
-- Пакета `ru.vtb.core.db` пока нет. Hibernate в pom нет.
+- Каркас реализован (`ru.vtb.core.db`, Hibernate 6.6.59.Final в pom); entity реальных таблиц нет.
+  Практическая инструкция — docs/db-howto.md.
 
 ### 0.1 Зависимости — что проверено
 
@@ -58,8 +59,8 @@ Entity для реальных таблиц генерирует пользов�
 
 ```java
 public final class SessionFactories {
-    /** Фабрика БД; создаётся при первом обращении. Нет entity в пакете БД — IllegalStateException. */
-    public static SessionFactory get(Database database);
+    /** Фабрика БД (обёртка над SessionFactory); создаётся при первом обращении. Нет entity — IllegalStateException. */
+    public static DbSessionFactory get(Database database);
     /** Есть ли entity для БД (без создания фабрики). */
     public static boolean hasEntities(Database database);
     /** Закрывает созданные фабрики (TestNGListener.onFinish). */
@@ -184,7 +185,8 @@ Seen<Instruction> seen = instructions.await(() -> instructions.findByInstruction
   опечатка даёт ошибку с именем атрибута, а не пустой результат. Для сложных случаев в наследнике доступен
   `protected List<T> query(Function<StatelessSession, List<T>>)` (Criteria API).
 - **`await` (по образцу `awaitOutboxRecord`):**
-  - Awaitility `pollInSameThread`, интервал как в SQLHelper (fibonacci, offset 2);
+  - Awaitility `pollInSameThread`, фиксированный интервал 200 мс, как в `awaitOutboxRecord`: при растущем
+    интервале промежуточные состояния записи пропускались бы;
   - поставщик вернул empty — ждём дальше;
   - история пополняется, только когда **снимок полей** (дерево Jackson) отличается от последнего — `equals` entity
     сравнивает только id и для этого не годится;
@@ -263,7 +265,24 @@ Seen<Instruction> seen = instructions.await(() -> instructions.findByInstruction
 
 ---
 
-## 9. Вопросы (без ответов каркас не начинаю)
+## 9. Вопросы
+
+### Решения при реализации каркаса (30.11.2026)
+
+Ответов на вопросы ниже не было, поэтому каркас сделан по предложенным вариантам. Если ответ другой, это меняется точечно:
+- вопрос 1 — пакет `ru.vtb.core.db.entity.<константа Database в нижнем регистре>`;
+- вопрос 2 — связи технически не запрещены, но в снимках, логах и вложениях не читаются (`"<связь>"`);
+  рекомендация в docs/db-howto.md — генерировать без связей;
+- вопрос 3 — в docs/db-howto.md: без Spring Data, без Bean Validation, Lombok `@Getter`/`@Setter`;
+- вопрос 4 — Hibernate 6.6.59.Final и jackson-datatype-jsr310 взяты из Maven Central; **наличие в зеркале
+  по-прежнему не проверено**;
+- вопрос 5 — `-Ddb.validate=true` выводит все расхождения одним списком и роняет прогон, как ошибка старта Kafka;
+- вопрос 6 — `update(id, Map<атрибут, значение>)` меняет только названные колонки; обновлений без ключа нет;
+- вопрос 7 — схема задаётся в `@Table(schema = …)` у entity (`hibernate.default_schema` не используется);
+- вопросы 8 и 9 — не решались: пилотная БД не выбрана, методы DBHelper без вызовов не удалялись;
+- вопрос 10 — entity кладутся в `src/main/java`.
+
+### Исходные вопросы
 
 1. **Имя пакета БД.** `ru.vtb.core.db.entity.<бд>`, где `<бд>`:
    - константа enum в нижнем регистре (`batm_bin`, `batm_transactions_agr_srv`) — однозначно соответствует

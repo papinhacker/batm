@@ -55,3 +55,14 @@
    роняют весь прогон. Конфигурацию покрывает `mvn -q test -Pselftest` (KafkaClusterConfigTest).
 5. В тестах искать только через `KafkaHelper.await` / `awaitAll` / `awaitRaw` / `assertNoMessage`
    (см. docs/kafka-design.md).
+
+## Как перевести таблицу на entity (подробно — docs/db-howto.md)
+1. Пользователь генерирует entity (JPA Buddy: jakarta.persistence, без Spring Data, без Bean Validation, без связей,
+   `@Table(schema=…)` и `@Column(name=…)` явно) в `src/main/java/ru/vtb/core/db/entity/<константа Database в нижнем
+   регистре>/` — регистрируются автоматически (@Entity, @Embeddable, @MappedSuperclass, @Converter).
+2. Проверка маппинга на ift: обычный запуск сьюта + `-Ddb.validate=true` — все расхождения одним списком, прогон падает.
+3. Репозиторий: `class XRepository extends BaseRepository<X, ID>` в `ru.vtb.core.db.repository.<бд>`, конструктор
+   `super(Database.<БД>, X.class)`, поиск — `findOne(Where.of("атрибут = :p", "p", значение))`.
+4. В тестах: `findById`/`findOne`/`findAll`, ожидание — `await(() -> repo.findBy…(…), Described.of(…), timeout)`,
+   изменение — `update(id, Map.of("атрибут", значение))`. Тест переводится целиком.
+5. Метод DBHelper без вызовов удаляется в том же PR; обновить docs/db-migration-status.md.

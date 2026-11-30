@@ -35,6 +35,7 @@
         <testcontainers.version>2.0.5</testcontainers.version>
         <hikaricp.version>7.0.2</hikaricp.version>
         <h2.version>2.3.232</h2.version>
+        <hibernate.version>6.6.59.Final</hibernate.version>
     </properties>
 
     <dependencies>
@@ -128,6 +129,16 @@
             <groupId>com.zaxxer</groupId>
             <artifactId>HikariCP</artifactId>
             <version>${hikaricp.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.hibernate.orm</groupId>
+            <artifactId>hibernate-core</artifactId>
+            <version>${hibernate.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.fasterxml.jackson.datatype</groupId>
+            <artifactId>jackson-datatype-jsr310</artifactId>
+            <version>${jackson.version}</version>
         </dependency>
         <dependency>
             <groupId>org.simplejavamail</groupId>
