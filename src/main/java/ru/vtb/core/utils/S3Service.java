@@ -108,7 +108,8 @@ public class S3Service {
         return S3Client.builder()
                 .region(Region.of(EnvConstants.S3_REGION))
                 .credentialsProvider(StaticCredentialsProvider.create(
-                        AwsBasicCredentials.create(EnvConstants.S3_ACCESS_KEY, EnvConstants.S3_SECRET_KEY)))
+                        AwsBasicCredentials.create(EnvConstants.getEncryptedProperty("s3.access.key"),
+                                EnvConstants.getEncryptedProperty("s3.secret.key"))))
                 .endpointOverride(
                         URI.create(EnvConstants.S3_PROTOCOL + "://" + EnvConstants.S3_URI + ":" + EnvConstants.S3_PORT))
                 .httpClient(httpClient)

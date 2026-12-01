@@ -162,7 +162,7 @@ public class NotTests extends BaseAPIState {
         Log.info("There is mail");
         String text = "Debug mail in %s".formatted(CommonHelper.getCurrentDateInFormat("(z) yyyy-MM-dd'T'HH.mm.ss:SSS"));
         Mailer mailer = MailerBuilder
-                .withSMTPServer(SMTP_HOST, 587, SMTP_LOGIN, SMTP_PASSWORD)
+                .withSMTPServer(SMTP_HOST, 587, SMTP_LOGIN, getEncryptedProperty("smtp.password"))
                 .withTransportStrategy(TransportStrategy.SMTP_TLS)
                 .withDebugLogging(true)
                 .buildMailer();

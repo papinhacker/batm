@@ -26,11 +26,16 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class KafkaClusterConfig {
 
-    /** Источник свойств: значение ключа (или null) и расшифровка паролей. */
+    /** Источник свойств: значение ключа (или null) и секреты. */
     public interface Source {
         String get(String key);
 
-        String decrypt(String value);
+        /**
+         * @param key      ключ секрета (для переменной окружения AT_* и текста ошибок)
+         * @param rawValue значение из properties (зашифрованное) или null
+         * @return секрет (см. ru.vtb.core.common.Secrets)
+         */
+        String secret(String key, String rawValue);
     }
 
     public static final String MAIN_CLUSTER = "batm";
@@ -79,8 +84,8 @@ public final class KafkaClusterConfig {
                 }
 
                 @Override
-                public String decrypt(String value) {
-                    return EnvConstants.decrypt(value);
+                public String secret(String key, String rawValue) {
+                    return EnvConstants.secret(key, rawValue);
                 }
             }, Path.of(EnvConstants.MAIN_RESOURCES_FOLDER), EnvConstants.getEnvironmentName());
             config.getWarnings().forEach(Log::warning);
@@ -103,6 +108,13 @@ public final class KafkaClusterConfig {
 
         Map<String, String> ssl = new LinkedHashMap<>();
         for (String sslKey : SSL_KEYS) {
+            if (PASSWORD_KEYS.contains(sslKey)) {
+                String password = password(cluster, sslKey, source, main ? warnings : new ArrayList<>());
+                if (password != null) {
+                    ssl.put(sslKey, password);
+                }
+                continue;
+            }
             String value = main ? null : blankToNull(source.get(key(cluster, sslKey)));
             if (value == null) {
                 // основной кластер: свой ключ (или старый); остальные — наследуют от основного
@@ -117,15 +129,28 @@ public final class KafkaClusterConfig {
             if (value != null && (sslKey.equals(TRUSTSTORE_LOCATION) || sslKey.equals(KEYSTORE_LOCATION))) {
                 value = resourcesDir.resolve(value).toString();
             }
-            if (value != null && PASSWORD_KEYS.contains(sslKey)) {
-                value = source.decrypt(value);
-            }
             if (value != null) {
                 ssl.put(sslKey, value);
             }
         }
         String prefix = Objects.requireNonNullElse(blankToNull(source.get(key(cluster, TOPIC_PREFIX))), "");
         return new KafkaClusterConfig(cluster, bootstrap, ssl, prefix, warnings);
+    }
+
+    /**
+     * Пароль SSL — секрет: у неосновного кластера сначала свой ключ kafka.&lt;кластер&gt;.ssl.*.password
+     * (переменная окружения или значение), иначе — пароль основного кластера под ключом kafka.batm.ssl.*.password
+     * (в том числе, если он записан старым ключом без префикса).
+     */
+    private static String password(String cluster, String sslKey, Source source, List<String> mainWarnings) {
+        if (!MAIN_CLUSTER.equals(cluster)) {
+            String ownKey = key(cluster, sslKey);
+            String own = source.secret(ownKey, blankToNull(source.get(ownKey)));
+            if (own != null) {
+                return own;
+            }
+        }
+        return source.secret(key(MAIN_CLUSTER, sslKey), mainValue(sslKey, source, mainWarnings));
     }
 
     /**
