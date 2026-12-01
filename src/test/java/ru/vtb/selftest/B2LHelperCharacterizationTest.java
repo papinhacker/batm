@@ -3,6 +3,7 @@ package ru.vtb.selftest;
 import org.joda.time.DateTime;
 import org.joda.time.DateTimeUtils;
 import org.testng.annotations.AfterMethod;
+import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 import ru.vtb.core.data.static_data.B2LMask;
@@ -20,11 +21,21 @@ import static org.testng.Assert.*;
  */
 public class B2LHelperCharacterizationTest {
 
-    private static final int ITERATIONS = 2000;
+    /**
+     * Имена в прогоне не повторяются (B2LFileNameRegistry, 10 на маску в день), поэтому итераций меньше, чем имён:
+     * на 1 декабря пул маски — 3350 имён.
+     */
+    private static final int ITERATIONS = 200;
+
+    @BeforeMethod
+    public void resetIssuedNames() {
+        B2LHelper.issuedFileNames().reset();
+    }
 
     @AfterMethod(alwaysRun = true)
     public void resetJodaClock() {
         DateTimeUtils.setCurrentMillisSystem();
+        B2LHelper.issuedFileNames().reset();
     }
 
     @DataProvider
@@ -40,6 +51,8 @@ public class B2LHelperCharacterizationTest {
     @Test(groups = {"selftest"}, dataProvider = "masks",
             description = "Имя файла = маска + префикс 01-05 или 21-25 + '.' + трёхзначный день года")
     public void generatedNameHasMaskPrefixAndDayOfYear(B2LMask mask) {
+        // фиксированная дата: на реальной дате в начале года пул имён (10 x день года) меньше числа итераций
+        DateTimeUtils.setCurrentMillisFixed(new DateTime(2027, 12, 1, 12, 0).getMillis());
         Pattern pattern = Pattern.compile(Pattern.quote(mask.getName()) + "(\\d{2})\\.(\\d{3})");
         int todayDayOfYear = new DateTime().getDayOfYear();
         Set<String> prefixes = new HashSet<>();
@@ -68,7 +81,7 @@ public class B2LHelperCharacterizationTest {
     public void secondOfJanuaryGivesDay001Or002() {
         DateTimeUtils.setCurrentMillisFixed(new DateTime(2027, 1, 2, 12, 0).getMillis());
         Set<String> days = new HashSet<>();
-        for (int i = 0; i < 200; i++) {
+        for (int i = 0; i < 20; i++) { // 2 дня x 10 имён
             String name = B2LHelper.generateBase2LikeFileName(B2LMask.D_038cto);
             days.add(name.substring(name.length() - 3));
         }
@@ -79,7 +92,7 @@ public class B2LHelperCharacterizationTest {
     @Test(groups = {"selftest"}, description = "1 января день всегда 001")
     public void firstOfJanuaryGivesDay001() {
         DateTimeUtils.setCurrentMillisFixed(new DateTime(2027, 1, 1, 12, 0).getMillis());
-        for (int i = 0; i < 100; i++) {
+        for (int i = 0; i < 10; i++) { // 10 имён на день; 11-е — ошибка (B2LFileNameRegistryTest)
             assertTrue(B2LHelper.generateBase2LikeFileName(B2LMask.D_038cto).endsWith(".001"));
         }
     }

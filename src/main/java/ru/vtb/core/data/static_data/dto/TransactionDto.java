@@ -25,7 +25,6 @@ public class TransactionDto {
     public static final List<String> FL_TO_JSON_M_T_TERMINALS = DBHelper.Clearing.getFlToJsonDevicesIds(true);
     public static final List<String> FL_TO_JSON_M_F_TERMINALS = DBHelper.Clearing.getFlToJsonDevicesIds(false);
 
-    private static final String CURRENT_BANK_DATE = DBHelper.TransAgrSrv.getCurrentBankDate();
 
     private String zeroLine = null;
     private String firstLine = null;
@@ -532,7 +531,9 @@ public class TransactionDto {
     public TransactionDto generateRandomData() {
         boolean isPBC = isPurchaseByCash();
         Date currDate = new Date();
-        setTransactionDate(CommonHelper.parseDateFromPatternToAnotherPattern("yyyy-MM-dd", "yyyyMMdd", CURRENT_BANK_DATE));
+        setTransactionDate(CommonHelper.parseDateFromPatternToAnotherPattern("yyyy-MM-dd", "yyyyMMdd",
+                // опердень читается при генерации, а не при загрузке класса
+                DBHelper.TransAgrSrv.getCurrentBankDate()));
         setTransactionTime(new SimpleDateFormat("HHmmss").format(currDate));
         setAcquirerReferenceNumber(RandomStringUtils.insecure().nextNumeric(23));
         setAuthorizationCode(RandomStringUtils.insecure().nextNumeric(6));
