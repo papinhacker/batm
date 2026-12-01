@@ -14,6 +14,9 @@ import static ru.vtb.core.data.static_data.MapsKeysConstants.AMOUNT_FEE;
 
 public class B2LHelper {
 
+    /** Подкаталог TEMP_FILES_FOLDER для сгенерированных B2L-файлов */
+    public static final String B2L_FILES_FOLDER = "b2lFiles";
+
     public static List<TransactionDto> getBase2LikeTransactionsFromFile(String path) {
         List<TransactionDto> transactions = new LinkedList<>();
 
@@ -38,8 +41,13 @@ public class B2LHelper {
         return generateBase2LikeFile(filename, List.of(transaction));
     }
 
+    /**
+     * @return файл с именем filename в своём каталоге на каждый вызов (tempFiles/b2lFiles/b2l-…/filename):
+     * параллельные тесты с одинаковым именем файла не перетирают друг друга
+     */
     public static File generateBase2LikeFile(String filename, List<TransactionDto> transactions) {
-        String path = TEMP_FILES_FOLDER + FILE_SEPARATOR + filename;
+        String path = FileHelper.createUniqueDirectory(TEMP_FILES_FOLDER + FILE_SEPARATOR + B2L_FILES_FOLDER, "b2l-")
+                .resolve(filename).toString();
         List<String> lines = new ArrayList<>();
         for (TransactionDto dto : transactions) {
             lines.addAll(dto.getAllInitializedLines());

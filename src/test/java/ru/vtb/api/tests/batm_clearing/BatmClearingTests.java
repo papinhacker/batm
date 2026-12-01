@@ -82,8 +82,8 @@ public class BatmClearingTests extends BaseAPIState {
         softAssertAll();
     }
 
-    private void checkUfxJson(String b2lFilename) {
-        String myUfx = UfxHelper.generateJsonUfxFileFromBase2Like(b2lFilename);
+    private void checkUfxJson(File b2lFile) {
+        String myUfx = UfxHelper.generateJsonUfxFileFromBase2Like(b2lFile);
         var myJson = CommonHelper.deserializeJsonToObject(myUfx, BatmClearingOutBatmTransAgrDataRootMessage.class);
         var clearingJson = KafkaHelper.await(BATM_CLEARING_OUT_BATM_TRANS_AGR_DATA, BatmClearingOutBatmTransAgrDataRootMessage.class,
                 KafkaConditions.clearingWithAnyRrn(KafkaConditions.rrnsOf(myJson)), Duration.ofSeconds(long_timeout));
@@ -107,7 +107,7 @@ public class BatmClearingTests extends BaseAPIState {
                 100);
         s3Service.putObject(IF_BATM_WAY_IN, BATM_OUTPUT, b2lFIle);
 
-        checkUfxJson(b2lFilename);
+        checkUfxJson(b2lFIle);
         softAssertAll();
     }
 
@@ -118,7 +118,7 @@ public class BatmClearingTests extends BaseAPIState {
         File clearingB2lFIle = B2LHelper.generateBase2LikeFile(b2lFilename, Map.of(TERMINAL_TYPE, FL_TO_JSON_M_T));
         s3Service.putObject(IF_BATM_WAY_IN, BATM_OUTPUT, clearingB2lFIle);
 
-        String myUfx = UfxHelper.generateJsonUfxFileFromBase2Like(b2lFilename);
+        String myUfx = UfxHelper.generateJsonUfxFileFromBase2Like(clearingB2lFIle);
         var myJson = CommonHelper.deserializeJsonToObject(myUfx, BatmClearingOutBatmTransAgrDataRootMessage.class);
         KafkaHelper.await(BATM_CLEARING_OUT_BATM_TRANS_AGR_DATA, BatmClearingOutBatmTransAgrDataRootMessage.class,
                 KafkaConditions.clearingWithAnyRrn(KafkaConditions.rrnsOf(myJson)), Duration.ofSeconds(long_timeout));
@@ -169,7 +169,7 @@ public class BatmClearingTests extends BaseAPIState {
         // пачки по 1000 транзакций: ровно ceil(count / 1000) сообщений с транзакциями этого файла (по rrn);
         // общее ожидание — как раньше суммарно: long_timeout на каждую пачку
         var packs = KafkaHelper.awaitAll(BATM_CLEARING_OUT_BATM_TRANS_AGR_DATA, BatmClearingOutBatmTransAgrDataRootMessage.class,
-                KafkaConditions.clearingWithAnyRrn(KafkaConditions.rrnsOfUfx(b2lFilename)), (int) buff,
+                KafkaConditions.clearingWithAnyRrn(KafkaConditions.rrnsOfUfx(b2lFIle)), (int) buff,
                 Duration.ofSeconds(long_timeout * (long) buff));
         packs.forEach(pack -> bodies.addAll(pack.getTransactions()));
 
@@ -195,7 +195,7 @@ public class BatmClearingTests extends BaseAPIState {
                 trans6011mcc);
         s3Service.putObject(IF_BATM_WAY_IN, BATM_OUTPUT, b2lFIle);
 
-        checkUfxJson(b2lFilename);
+        checkUfxJson(b2lFIle);
         softAssertAll();
     }
 
@@ -219,7 +219,7 @@ public class BatmClearingTests extends BaseAPIState {
                 List.of(trans6011mcc, trans6012mcc, transIncorrect, transP2P));
         s3Service.putObject(IF_BATM_WAY_IN, BATM_OUTPUT, b2lFIle);
 
-        checkUfxJson(b2lFilename);
+        checkUfxJson(b2lFIle);
         softAssertAll();
     }
 
@@ -240,7 +240,7 @@ public class BatmClearingTests extends BaseAPIState {
                 List.of(trans6011mcc, trans6012mcc, transIncorrect));
         s3Service.putObject(IF_BATM_WAY_IN, BATM_OUTPUT, b2lFIle);
 
-        checkUfxJson(b2lFilename);
+        checkUfxJson(b2lFIle);
         softAssertAll();
     }
 
@@ -254,7 +254,7 @@ public class BatmClearingTests extends BaseAPIState {
                         TERMINAL_TYPE, CORP_TO_JSON_M_T)));
         s3Service.putObject(IF_BATM_WAY_IN, BATM_OUTPUT, b2lFIle);
 
-        checkUfxJson(b2lFilename);
+        checkUfxJson(b2lFIle);
         softAssertAll();
     }
 
@@ -268,7 +268,7 @@ public class BatmClearingTests extends BaseAPIState {
                         TERMINAL_TYPE, CORP_TO_JSON_M_T)));
         s3Service.putObject(IF_BATM_WAY_IN, BATM_OUTPUT, b2lFIle);
 
-        checkUfxJson(b2lFilename);
+        checkUfxJson(b2lFIle);
         softAssertAll();
     }
 
@@ -283,7 +283,7 @@ public class BatmClearingTests extends BaseAPIState {
                         MCC, "6011")));
         s3Service.putObject(IF_BATM_WAY_IN, BATM_OUTPUT, b2lFIle);
 
-        checkUfxJson(b2lFilename);
+        checkUfxJson(b2lFIle);
         softAssertAll();
     }
 
@@ -315,7 +315,7 @@ public class BatmClearingTests extends BaseAPIState {
                         TERMINAL_TYPE, FL_TO_JSON_M_T)));
         s3Service.putObject(IF_BATM_WAY_IN, BATM_OUTPUT, b2lFIle);
 
-        checkUfxJson(b2lFilename);
+        checkUfxJson(b2lFIle);
         softAssertAll();
     }
 
@@ -329,7 +329,7 @@ public class BatmClearingTests extends BaseAPIState {
                         TERMINAL_TYPE, FL_TO_JSON_M_T)));
         s3Service.putObject(IF_BATM_WAY_IN, BATM_OUTPUT, b2lFIle);
 
-        checkUfxJson(b2lFilename);
+        checkUfxJson(b2lFIle);
         softAssertAll();
     }
 
@@ -377,7 +377,7 @@ public class BatmClearingTests extends BaseAPIState {
                         TERMINAL_TYPE, FL_TO_JSON_M_T))));
         s3Service.putObject(IF_BATM_WAY_IN, BATM_OUTPUT, b2lFIle);
 
-        checkUfxJson(b2lFilename);
+        checkUfxJson(b2lFIle);
         softAssertAll();
     }
 
@@ -402,7 +402,7 @@ public class BatmClearingTests extends BaseAPIState {
                 trans);
         s3Service.putObject(IF_BATM_WAY_IN, BATM_OUTPUT, b2lFIle);
 
-        checkUfxJson(b2lFilename);
+        checkUfxJson(b2lFIle);
         softAssertAll();
     }
 
@@ -427,7 +427,7 @@ public class BatmClearingTests extends BaseAPIState {
                 trans);
         s3Service.putObject(IF_BATM_WAY_IN, BATM_OUTPUT, b2lFIle);
 
-        checkUfxJson(b2lFilename);
+        checkUfxJson(b2lFIle);
         softAssertAll();
     }
 
@@ -456,7 +456,7 @@ public class BatmClearingTests extends BaseAPIState {
                 trans);
         s3Service.putObject(IF_BATM_WAY_IN, BATM_OUTPUT, b2lFIle);
 
-        checkUfxJson(b2lFilename);
+        checkUfxJson(b2lFIle);
         softAssertAll();
     }
 
@@ -471,7 +471,7 @@ public class BatmClearingTests extends BaseAPIState {
                 trans);
         s3Service.putObject(IF_BATM_WAY_IN, BATM_OUTPUT, b2lFIle);
 
-        checkUfxJson(b2lFilename);
+        checkUfxJson(b2lFIle);
         softAssertAll();
     }
 }

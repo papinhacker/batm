@@ -6,27 +6,27 @@ import ru.vtb.core.models.common.CommonModelHelper;
 import ru.vtb.core.models.kafka.batm_clearing_out_batm_trans_data.BatmClearingOutBatmTransAgrDataRootMessage;
 import ru.vtb.core.models.kafka.batm_clearing_out_batm_trans_data.TransactionsItem;
 
+import java.io.File;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Locale;
 
-import static ru.vtb.core.common.EnvConstants.FILE_SEPARATOR;
-import static ru.vtb.core.common.EnvConstants.TEMP_FILES_FOLDER;
-
 public class UfxHelper {
 
-    public static String generateJsonUfxFileFromBase2Like(String filename) {
-        String json = generateJsonUfxFromBase2Like(filename);
+    /**
+     * @param b2lFile файл, который вернул B2LHelper.generateBase2LikeFile (маска — из имени файла)
+     */
+    public static String generateJsonUfxFileFromBase2Like(File b2lFile) {
+        String json = generateJsonUfxFromBase2Like(b2lFile);
 //        Log.debug("Generated json ufx file: " + json);
         return json;
     }
 
-    public static String generateJsonUfxFromBase2Like(String filename) {
-        String pathToBase2Like = TEMP_FILES_FOLDER + FILE_SEPARATOR + filename;
+    public static String generateJsonUfxFromBase2Like(File b2lFile) {
         return CommonHelper.serializeToJsonStringIgnoringNullableFields(
                 generateJSONUfxModelsBasedOnBase2LikeTransactions(
-                        B2LHelper.getBase2LikeTransactionsFromFile(pathToBase2Like),
-                        filename));
+                        B2LHelper.getBase2LikeTransactionsFromFile(b2lFile.getPath()),
+                        b2lFile.getName()));
     }
 
     private static boolean isProcessableTransaction(TransactionDto dto, String b2lFilename) {
