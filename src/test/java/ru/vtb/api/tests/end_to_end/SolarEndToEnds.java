@@ -4,6 +4,7 @@ import io.qameta.allure.TmsLink;
 import io.restassured.path.json.JsonPath;
 import org.apache.commons.lang3.RandomStringUtils;
 import org.testng.annotations.Test;
+import ru.vtb.core.common.Groups;
 import ru.vtb.api.common.assertions.Conditions;
 import ru.vtb.api.models.batm.generators.SaveAgreementGenerator;
 import ru.vtb.api.state.BaseAPIState;
@@ -18,7 +19,7 @@ import static ru.vtb.core.data.static_data.MapsKeysConstants.*;
 
 public class SolarEndToEnds extends BaseAPIState {
 
-    @Test(description = "Solar Air full e2e API test")
+    @Test(groups = {Groups.SOLAR_E2E_SUITE}, description = "Solar Air full e2e API test")
     @TmsLink("BATM-286")
     @TmsLink("BATM-287")
     @TmsLink("BATM-288")

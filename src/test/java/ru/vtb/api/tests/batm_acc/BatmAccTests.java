@@ -4,6 +4,7 @@ import io.qameta.allure.TmsLink;
 import org.joda.time.DateTime;
 import org.testng.annotations.Ignore;
 import org.testng.annotations.Test;
+import ru.vtb.core.common.Groups;
 import ru.vtb.api.state.BaseAPIState;
 import ru.vtb.core.models.common.CommonModelHelper;
 import ru.vtb.core.models.kafka.batm_acc_in_batm_devices_acc.BatmAccInBatmDevicesAccRootMessage;
@@ -31,7 +32,7 @@ import static ru.vtb.core.data.static_data.KafkaTopic.*;
 
 public class BatmAccTests extends BaseAPIState {
 
-    @Test(description = "Приём сообщения содержащего счета УС")
+    @Test(groups = {Groups.BATM_ACC}, description = "Приём сообщения содержащего счета УС")
     @TmsLink("BATM-330")
     public void testBATM330() {
         var msg = BatmAccInBatmDevicesAccMessageGenerator.generate();
@@ -44,7 +45,7 @@ public class BatmAccTests extends BaseAPIState {
         softAssertAll();
     }
 
-    @Test(description = "Отгрузка нового счёта потребителю")
+    @Test(groups = {Groups.BATM_ACC}, description = "Отгрузка нового счёта потребителю")
     @TmsLink("BATM-334")
     public void testBATM334() {
         var msg = BatmAccInBatmDevicesAccMessageGenerator.generate();
@@ -65,7 +66,7 @@ public class BatmAccTests extends BaseAPIState {
         softAssertAll();
     }
 
-    @Test(description = "Получение статуса отгрузки заведённого счёта")
+    @Test(groups = {Groups.BATM_ACC}, description = "Получение статуса отгрузки заведённого счёта")
     @TmsLink("BATM-335")
     public void testBATM335() {
         var msg = BatmAccInBatmDevicesAccMessageGenerator.generate();
@@ -85,7 +86,7 @@ public class BatmAccTests extends BaseAPIState {
         softAssertAll();
     }
 
-    @Test(description = "Поиск счетов для оформления reversal-операций")
+    @Test(groups = {Groups.BATM_ACC}, description = "Поиск счетов для оформления reversal-операций")
     @TmsLink("BATM-336")
     public void testBATM336() {
         var msg = BatmSiorProductOutBatmAccNewRootMessageGenerator.generate();
@@ -116,7 +117,7 @@ public class BatmAccTests extends BaseAPIState {
     // Этот функционал временно выпилен из сервиса
     @Deprecated
     @Ignore
-    @Test(description = "Прием сообщения с измененными счетами УС")
+    @Test(groups = {Groups.BATM_ACC}, description = "Прием сообщения с измененными счетами УС")
     @TmsLink("BATM-397")
     public void testBATM397() {
         var msg = BatmAccInBatmDevicesAccMessageGenerator.generate();
@@ -132,7 +133,7 @@ public class BatmAccTests extends BaseAPIState {
         softAssertAll();
     }
 
-    @Test(description = "Поиск счетов для оформления reversal-операций из history_accounts")
+    @Test(groups = {Groups.BATM_ACC}, description = "Поиск счетов для оформления reversal-операций из history_accounts")
     @TmsLink("BATM-509")
     public void testBATM509() {
         var msg = BatmSiorProductOutBatmAccNewRootMessageGenerator.generate();

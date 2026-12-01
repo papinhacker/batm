@@ -9,6 +9,7 @@ import org.awaitility.core.ConditionTimeoutException;
 import org.testng.Assert;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
+import ru.vtb.core.common.Groups;
 import ru.vtb.api.state.BaseAPIState;
 import ru.vtb.core.common.Log;
 import ru.vtb.core.data.static_data.KafkaTopic;
@@ -78,7 +79,7 @@ public class BatmDpStreamingTests extends BaseAPIState {
         setAllureInfo("BATM DP", "Операции клиринга");
     }
 
-    @Test(description = "Проверка формирования инструкции status=New")
+    @Test(groups = {Groups.BATM_DP}, description = "Проверка формирования инструкции status=New")
     @TmsLink("BATM-658")
     public void testBATM658() {
         String rrn = uploadClearingCashInTransaction();
@@ -99,7 +100,7 @@ public class BatmDpStreamingTests extends BaseAPIState {
         checkUaspInstructionMessage(instruction.getAtmId(), NEW);
     }
 
-    @Test(description = "Проверка формирования инструкции status=Accepted")
+    @Test(groups = {Groups.BATM_DP}, description = "Проверка формирования инструкции status=Accepted")
     @TmsLink("BATM-659")
     public void testBATM659() {
         String rrn = uploadClearingCashInTransaction();
@@ -124,7 +125,7 @@ public class BatmDpStreamingTests extends BaseAPIState {
         checkUaspInstructionMessage(instruction.getAtmId(), ACCEPTED);
     }
 
-    @Test(description = "Проверка формирования транзакции status=New")
+    @Test(groups = {Groups.BATM_DP}, description = "Проверка формирования транзакции status=New")
     @TmsLink("BATM-660")
     public void testBATM660() {
         String rrn = uploadClearingCashInTransaction();
@@ -146,7 +147,7 @@ public class BatmDpStreamingTests extends BaseAPIState {
         checkUaspTransactionMessage(instruction.getAtmId(), NEW);
     }
 
-    @Test(description = "Проверка формирования инструкции status=Processing")
+    @Test(groups = {Groups.BATM_DP}, description = "Проверка формирования инструкции status=Processing")
     @TmsLink("BATM-661")
     public void testBATM661() {
         String rrn = uploadClearingCashInTransaction();
@@ -170,7 +171,7 @@ public class BatmDpStreamingTests extends BaseAPIState {
         checkUaspInstructionMessage(instruction.getAtmId(), PROCESSING);
     }
 
-    @Test(description = "Проверка формирования транзакции status=Accepted")
+    @Test(groups = {Groups.BATM_DP}, description = "Проверка формирования транзакции status=Accepted")
     @TmsLink("BATM-662")
     public void testBATM662() {
         String rrn = uploadClearingCashInTransaction();
@@ -194,7 +195,7 @@ public class BatmDpStreamingTests extends BaseAPIState {
         checkUaspTransactionMessage(instruction.getAtmId(), ACCEPTED);
     }
 
-    @Test(description = "Проверка формирования транзакции status=Processing")
+    @Test(groups = {Groups.BATM_DP}, description = "Проверка формирования транзакции status=Processing")
     @TmsLink("BATM-663")
     public void testBATM663() {
         String rrn = uploadClearingCashInTransaction();
@@ -222,7 +223,7 @@ public class BatmDpStreamingTests extends BaseAPIState {
         checkUaspTransactionMessage(instruction.getAtmId(), PROCESSING);
     }
 
-    @Test(description = "Проверка формирования инструкции status=Executed")
+    @Test(groups = {Groups.BATM_DP}, description = "Проверка формирования инструкции status=Executed")
     @TmsLink("BATM-664")
     public void testBATM664() {
         String rrn = uploadClearingCashInTransaction();
@@ -252,7 +253,7 @@ public class BatmDpStreamingTests extends BaseAPIState {
         checkUaspInstructionMessage(instruction.getAtmId(), EXECUTED);
     }
 
-    @Test(description = "Проверка формирования транзакции status=Executed")
+    @Test(groups = {Groups.BATM_DP}, description = "Проверка формирования транзакции status=Executed")
     @TmsLink("BATM-665")
     public void testBATM665() {
         String rrn = uploadClearingCashInTransaction();

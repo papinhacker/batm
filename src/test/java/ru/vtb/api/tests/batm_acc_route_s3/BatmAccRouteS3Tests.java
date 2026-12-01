@@ -1,10 +1,9 @@
 package ru.vtb.api.tests.batm_acc_route_s3;
 
 import io.qameta.allure.TmsLink;
-import io.restassured.path.json.JsonPath;
 import org.testng.Assert;
-import org.testng.annotations.Ignore;
 import org.testng.annotations.Test;
+import ru.vtb.core.common.Groups;
 import ru.vtb.api.state.BaseAPIState;
 import ru.vtb.core.common.Log;
 import ru.vtb.core.models.common.CommonModelHelper;
@@ -83,7 +82,7 @@ public class BatmAccRouteS3Tests extends BaseAPIState {
         }
     }
 
-    @Test(description = "Отправка сообщения содержащую транзакцию")
+    @Test(groups = {Groups.BATM_ACC_ROUTE_S3}, description = "Отправка сообщения содержащую транзакцию")
     @TmsLink("BATM-303")
     public void testBATM303() {
         var msg = BatmAccRouteS3InBatmTransAgrDataRootMessageGenerator.generate();
@@ -97,7 +96,7 @@ public class BatmAccRouteS3Tests extends BaseAPIState {
         softAssertAll();
     }
 
-    @Test(description = "Успешный разбор сообщения")
+    @Test(groups = {Groups.BATM_ACC_ROUTE_S3}, description = "Успешный разбор сообщения")
     @TmsLink("BATM-304")
     public void testBATM304() {
         var msg = BatmAccRouteS3InBatmTransAgrDataRootMessageGenerator.generate(
@@ -144,7 +143,7 @@ public class BatmAccRouteS3Tests extends BaseAPIState {
         softAssertAll();
     }
 
-    @Test(description = "Неуспешный разбор сообщения")
+    @Test(groups = {Groups.BATM_ACC_ROUTE_S3}, description = "Неуспешный разбор сообщения")
     @TmsLink("BATM-305")
     public void testBATM305() {
         var msg = BatmAccRouteS3InBatmTransAgrDataRootMessageGenerator.generate(
@@ -172,7 +171,7 @@ public class BatmAccRouteS3Tests extends BaseAPIState {
         softAssertAll();
     }
 
-    @Test(description = "Формирование и отправка файла в агрегатор с уникальным file_name")
+    @Test(groups = {Groups.BATM_ACC_ROUTE_S3}, description = "Формирование и отправка файла в агрегатор с уникальным file_name")
     @TmsLink("BATM-306")
     public void testBATM306() {
         int steamType = BatmAccRouteS3InBatmTransAgrDataRootMessageGenerator.getRandomStreamType();
@@ -229,7 +228,7 @@ public class BatmAccRouteS3Tests extends BaseAPIState {
         softAssertAll();
     }
 
-    @Test(description = "Формирование и отправка файла в агрегатор с повторяющимся file_name")
+    @Test(groups = {Groups.BATM_ACC_ROUTE_S3}, description = "Формирование и отправка файла в агрегатор с повторяющимся file_name")
     @TmsLink("BATM-307")
     public void testBATM307() {
         int steamType = BatmAccRouteS3InBatmTransAgrDataRootMessageGenerator.getRandomStreamType();
@@ -301,61 +300,6 @@ public class BatmAccRouteS3Tests extends BaseAPIState {
                     .build());
         }
         return result;
-    }
-
-    @Test(description = "performance test")
-    @Ignore
-    public void testPerformance() {
-        int steamType = 2;
-        String branchCode = "00040";
-        List<String> messageIds = new ArrayList<>();
-        List<TransactionsItem> expectedBodies = new ArrayList<>();
-        for (int i = 0; i < 150; i++) {
-            var accRouteS3msg = BatmAccRouteS3InBatmTransAgrDataRootMessageGenerator.generate(
-                    2000, Map.of(
-                            ABS_BRANCH, branchCode,
-                            STREAM_TYPE, steamType));
-            messageIds.add(accRouteS3msg.getMessageId());
-            expectedBodies.addAll(accRouteS3msg.getTransactions());
-            KafkaHelper.sendMessage(BATM_ACC_ROUTE_S3_IN_BATM_TRANS_AGR_DATA, CommonHelper.serializeToJsonStringIgnoringNullableFields(accRouteS3msg));
-        }
-
-        for (String originalMessageId : messageIds) {
-            String kafkaResponse = KafkaHelper.awaitRaw(BATM_ACC_ROUTE_S3_OUT_BATM_TRANS_AGR_RESULT, KafkaConditions.containsAll(originalMessageId), Duration.ofSeconds(long_timeout * 7));
-            softAssertEquals(JsonPath.from(kafkaResponse).getString("body.status"), "SUCCESS",
-                    "В json пришёл неверный статус код");
-        }
-
-        String csvFilename = BatmZodOutBatmAccRouteS3EventRootMessageGenerator.generateRandomAggregatorCSVFilename(Map.of(
-                STREAM_TYPE, Integer.toString(steamType),
-                ABS_BRANCH, branchCode));
-        var zodMsg = BatmZodOutBatmAccRouteS3EventRootMessageGenerator.generate(Map.of(
-                CSV_FILENAME, csvFilename,
-                STREAM_TYPE, Integer.toString(steamType),
-                ABS_BRANCH, branchCode
-        ));
-        KafkaHelper.sendMessage(BATM_ZOD_OUT_BATM_ACC_ROUTE_S3_EVENT, CommonHelper.serializeToJsonStringIgnoringNullableFields(zodMsg));
-
-        //csv file assertions
-        File csvFile = s3Service.getObject(IF_BATM_AGR_OUT, AGGREGATION + csvFilename, long_timeout * 10);
-        List<String[]> csvList = CSVUtils.parse(csvFile);
-        validateAggregatorCSVFile(csvList);
-
-        //check footer
-        int size = csvList.size() - 2;
-        softAssertEquals(csvList.get(csvList.size() - 1)[1], Integer.toString(size),
-                "Проверяющее число в футере файла должно быть равно количеству строк трнзакций");
-
-        softAssertEquals(csvList.get(csvList.size() - 1)[1], Integer.toString(expectedBodies.size()),
-                "Кол-во транзакций в файле должно быть равно кол-ву отправ транзакций");
-
-        var kafkaResponse = awaitAggregatorResult(zodMsg.getMessageId(), long_timeout * 3);
-        softAssertEquals(
-                kafkaResponse.getStatus(),
-                "SUCCESS",
-                "В json пришёл неверный статус код");
-
-        softAssertAll();
     }
 
     private BatmAccRouteS3OutBatmTransAgrResultRootMessage awaitAggregatorResult(String originalMessageId, long timeoutInSecs) {
