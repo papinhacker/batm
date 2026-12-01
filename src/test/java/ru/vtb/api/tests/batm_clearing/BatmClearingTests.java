@@ -28,6 +28,7 @@ import static ru.vtb.core.data.static_data.KafkaTopic.*;
 import static ru.vtb.core.data.static_data.MapsKeysConstants.*;
 import static ru.vtb.core.data.static_data.S3Constants.BATM_OUTPUT;
 import static ru.vtb.core.data.static_data.S3Constants.IF_BATM_WAY_IN;
+import static org.assertj.core.api.Assertions.assertThat;
 
 public class BatmClearingTests extends BaseAPIState {
 
@@ -89,14 +90,9 @@ public class BatmClearingTests extends BaseAPIState {
         var clearingJson = KafkaHelper.await(BATM_CLEARING_OUT_BATM_TRANS_AGR_DATA, BatmClearingOutBatmTransAgrDataRootMessage.class,
                 KafkaConditions.clearingWithAnyRrn(KafkaConditions.rrnsOf(myJson)), Duration.ofSeconds(long_timeout));
 
-        var clearingTransactions = clearingJson.getTransactions();
-        for (var transaction : clearingTransactions) {
-            transaction.setId(null);
-        }
-        softAssertEquals(
-                clearingTransactions,
-                myJson.getTransactions(),
-                "Json ufx bodies are different");
+        softCheck("Json ufx bodies are different",
+                () -> assertThat(clearingJson.getTransactions()).usingRecursiveComparison().ignoringFields("id")
+                        .isEqualTo(myJson.getTransactions()));
     }
 
     @Test(groups = {Groups.BATM_CLEARING}, description = "Проверка конвертации B2L->JSON")

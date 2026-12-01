@@ -124,12 +124,10 @@ public class CommonHelperCharacterizationTest {
         assertNull(item.getRrn());
     }
 
-    @Test(groups = {"selftest"}, description = "Неизвестное поле -> RuntimeException (FAIL_ON_UNKNOWN_PROPERTIES включён)")
-    public void deserializeUnknownPropertyThrows() {
-        RuntimeException e = expectThrows(RuntimeException.class,
-                () -> CommonHelper.deserializeJsonToObject("{\"unknown\": 1}", TransactionsItem.class));
-        assertTrue(e.getMessage().startsWith("Unable to deserialize json to object '"
-                + TransactionsItem.class.getName() + "'. Reason is: Unrecognized field \"unknown\""), e.getMessage());
+    @Test(groups = {"selftest"}, description = "Неизвестное поле пропускается (FAIL_ON_UNKNOWN_PROPERTIES выключен, warning — JsonMappersTest)")
+    public void deserializeUnknownPropertyIsSkipped() {
+        TransactionsItem item = CommonHelper.deserializeJsonToObject("{\"unknown\": 1, \"amount\": 5}", TransactionsItem.class);
+        assertEquals(item.getAmount(), Double.valueOf(5.0));
     }
 
     @Test(groups = {"selftest"}, description = "Битый JSON -> RuntimeException с текстом и исходным исключением в cause")

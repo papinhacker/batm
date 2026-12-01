@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import ru.vtb.core.data.static_data.dto.TransactionDto;
 import ru.vtb.core.models.kafka.batm_clearing_out_batm_trans_data.BatmClearingOutBatmTransAgrDataRootMessage;
 import ru.vtb.core.models.kafka.batm_clearing_out_batm_trans_data.TransactionsItem;
+import ru.vtb.core.common.JsonMappers;
 import ru.vtb.core.utils.CommonHelper;
 import ru.vtb.core.utils.UfxHelper;
 import ru.vtb.core.utils.kafka.Described;
@@ -18,7 +19,8 @@ import java.util.stream.Collectors;
  */
 public final class KafkaConditions {
 
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+    /** Общий mapper: новое поле в сообщении клиринга — warning, а не «не сообщение клиринга» */
+    private static final ObjectMapper MAPPER = JsonMappers.JSON;
 
     private KafkaConditions() {
     }

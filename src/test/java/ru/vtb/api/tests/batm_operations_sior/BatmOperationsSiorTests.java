@@ -17,6 +17,7 @@ import ru.vtb.core.utils.kafka.Described;
 import ru.vtb.core.models.kafka.batm_out_siorus_instruction.BatmOutSiorusInstructionRootMessage;
 
 import static ru.vtb.core.data.static_data.KafkaTopic.*;
+import static net.javacrumbs.jsonunit.assertj.JsonAssertions.assertThatJson;
 
 public class BatmOperationsSiorTests extends BaseAPIState {
 
@@ -45,13 +46,10 @@ public class BatmOperationsSiorTests extends BaseAPIState {
         // TODO вопрос: поле messageId в batm_acc_route_pp-in-batm_oper_sior-pp_data — это messageId входящей инструкции?
         //  До ответа поиск остаётся на старом методе (подстрока msgId).
         var kafkaResp = (BatmAccRoutePpInBatmOperSiorPpDataRootJson) KafkaHelper.getLastRecord(BATM_ACC_ROUTE_PP_IN_BATM_OPER_SIOR_PP_DATA, msgId, long_timeout);
-        kafkaResp.setTransactionId(null);
-        kafkaResp.setDescription(null);
-        kafkaResp.setProductInstrId(null);
         var expectedKafkaResp = BatmAccRoutePpInBatmOperSiorPpDataMessageGenerator.generate(incomingJson);
-        softAssertEquals(kafkaResp.toJson(),
-                expectedKafkaResp.toJson(),
-                "Сервис неврно обработал операцию");
+        softCheck("Сервис неврно обработал операцию",
+                () -> assertThatJson(kafkaResp.toJson()).whenIgnoringPaths("transactionId", "description", "productInstrId")
+                        .isEqualTo(expectedKafkaResp.toJson()));
 
         String transId = finTranData.get("id").toString();
         KafkaHelper.awaitRaw(BATM_ACC_ROUTE_PP_OUT_BATM_OPER_SIOR_PP_RESULT, KafkaConditions.containsAll(transId, "SUCCESS_PP"), Duration.ofSeconds(long_timeout));
