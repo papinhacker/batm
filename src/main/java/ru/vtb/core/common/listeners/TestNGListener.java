@@ -6,10 +6,8 @@ import org.testng.annotations.ITestAnnotation;
 import org.testng.xml.XmlSuite;
 import ru.vtb.core.common.Log;
 import ru.vtb.core.common.RetryAnalyzer;
-import ru.vtb.core.db.SessionFactories;
-import ru.vtb.core.utils.S3Service;
-import ru.vtb.core.utils.kafka.KafkaRuntimeRegistry;
-import ru.vtb.core.utils.sql.DataSources;
+import ru.vtb.core.common.test_runners.RunLifecycle;
+import ru.vtb.core.common.test_runners.TestSelection;
 
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
@@ -48,44 +46,24 @@ public class TestNGListener implements ITestListener, ISuiteListener, IInvokedMe
         System.setProperty("suitename", suiteName);
         XmlSuite xmlSuite = suite.getXmlSuite();
         xmlSuite.setName(suiteName);
-        if (threadCount > 1 && !suiteName.toLowerCase().contains("singleThread".toLowerCase())) {
+        boolean generated = Boolean.parseBoolean(xmlSuite.getParameter(TestSelection.GENERATED_PARAMETER));
+        // сьюты TestsRunner (-Dservices/-Dtests/-DdepLog) уже собраны с нужным parallel; переопределение — только для XML
+        if (!generated && threadCount > 1 && !suiteName.toLowerCase().contains("singleThread".toLowerCase())) {
             xmlSuite.setParallel(XmlSuite.ParallelMode.TESTS);
             xmlSuite.setThreadCount(threadCount);
             xmlSuite.setPreserveOrder(true);
         }
         Log.info("Тесты будут запущенны в '%s' поток(а/ов)".formatted(String.valueOf(xmlSuite.getThreadCount())));
-        // Чтение Kafka с конца топиков; ошибка старта любого настроенного кластера роняет весь прогон
-        KafkaRuntimeRegistry.start();
-        // -Ddb.validate=true: entity всех БД против реальной схемы (только чтение); расхождения роняют прогон
-        if (SessionFactories.validationRequested()) {
-            SessionFactories.validateAll();
+        // через TestsRunner ресурсы (Kafka, db.validate) стартуют один раз на весь запуск — RunLifecycle
+        if (!RunLifecycle.isManaged()) {
+            RunLifecycle.startResources();
         }
     }
 
     @Override
     public void onFinish(ISuite suite) {
-        // каждое закрытие выполняется, даже если предыдущее упало; SessionFactory держит ссылку на пул — раньше пулов
-        closeAll(KafkaRuntimeRegistry::stop, SessionFactories::closeAll, DataSources::closeAll, S3Service::closeSharedClient);
-    }
-
-    /**
-     * Выполняет все действия; первая ошибка пробрасывается, остальные добавляются к ней как suppressed.
-     */
-    static void closeAll(Runnable... actions) {
-        RuntimeException failure = null;
-        for (Runnable action : actions) {
-            try {
-                action.run();
-            } catch (RuntimeException e) {
-                if (failure == null) {
-                    failure = e;
-                } else {
-                    failure.addSuppressed(e);
-                }
-            }
-        }
-        if (failure != null) {
-            throw failure;
+        if (!RunLifecycle.isManaged()) {
+            RunLifecycle.closeResources();
         }
     }
 
