@@ -2,6 +2,7 @@ package ru.vtb.api.tests.batm_operations_sior;
 
 import io.qameta.allure.TmsLink;
 import org.testng.annotations.Test;
+import ru.vtb.core.common.Groups;
 import ru.vtb.api.state.BaseAPIState;
 import ru.vtb.core.models.kafka.batm_acc_route_pp_in_batm_oper_sior_pp_data.BatmAccRoutePpInBatmOperSiorPpDataRootJson;
 import ru.vtb.core.models.kafka.batm_acc_route_pp_in_batm_oper_sior_pp_data.generators.BatmAccRoutePpInBatmOperSiorPpDataMessageGenerator;
@@ -19,7 +20,7 @@ import static ru.vtb.core.data.static_data.KafkaTopic.*;
 
 public class BatmOperationsSiorTests extends BaseAPIState {
 
-    @Test(description = "Проверка  обработки успешного сообщения об операции от Сиорус")
+    @Test(groups = {Groups.BATM_OPERATIONS_SIOR}, description = "Проверка  обработки успешного сообщения об операции от Сиорус")
     @TmsLink("BATM-416")
     public void testBATM416() {
         var incomingJson = BatmInSiorusInstructionMessageGenerator.generate();

@@ -216,8 +216,8 @@ Seen<Instruction> seen = instructions.await(() -> instructions.findByInstruction
 3. Тест на такую таблицу переводится целиком: поля проверяются геттерами entity, а не `row.get("колонка")`.
    Хелперы теста вроде `awaitOutboxRecord` заменяются на `BaseRepository.await`.
 4. Метод DBHelper удаляется в том PR, где исчез его последний вызов — включая вызовы из генераторов, DTO и
-   `PrepareTestEnvironment`. Там же обновляется docs/db-migration-status.md.
-5. Подготовку данных (генераторы, `TransactionDto`, `SemiTransaction`, `PrepareTestEnvironment`) переводим
+   `ru.vtb.tools.PrepareEnvironmentTool`. Там же обновляется docs/db-migration-status.md.
+5. Подготовку данных (генераторы, `TransactionDto`, `SemiTransaction`, `PrepareEnvironmentTool`) переводим
    после тестов той же БД. Это не проверки, но правило 4 удаления касается и их.
 6. Архивные тесты не переводятся (по CLAUDE.md). Если они держат метод DBHelper, метод остаётся.
 

@@ -5,6 +5,7 @@ import org.joda.time.DateTime;
 import org.testng.Assert;
 import org.testng.annotations.Ignore;
 import org.testng.annotations.Test;
+import ru.vtb.core.common.Groups;
 import ru.vtb.api.state.BaseAPIState;
 import ru.vtb.core.utils.CommonHelper;
 import ru.vtb.core.utils.DBHelper;
@@ -19,7 +20,7 @@ public class BatmClearingSingleThreadTests extends BaseAPIState {
     // НЕРАБОЧИЙ: сообщение SUTP_EVENTS ищется только по банковской дате — поле, идентифицирующее
     // сообщение этого теста, не определено (см. docs/kafka-design.md)
     @Ignore
-    @Test(description = "Проверка автоматической отправки уведомления в СУТП")
+    @Test(groups = {Groups.BATM_CLEARING, Groups.SERIAL}, description = "Проверка автоматической отправки уведомления в СУТП")
     @TmsLink("BATM-283")
     public void testBATM283() {
         synchronized (monitor) {

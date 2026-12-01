@@ -29,7 +29,7 @@
 - **`Devices.getRandomFullAbsBranchCode`** сам SQL не выполняет: вызывает `getAbsBranchCodes`. Учтён в BATM_DEVICES.
 - **Проверки в тестах** — вызовы из классов `*Tests`, `SolarEndToEnds`.
 - **Подготовка данных** — генераторы сообщений, `TransactionDto`, `SemiTransaction`, `CommonModelHelper`,
-  `SaveAgreementGenerator`, `PrepareTestEnvironment`.
+  `SaveAgreementGenerator`, `PrepareEnvironmentTool`.
 
 ## Методы без вызовов (кандидаты на удаление — вопрос 9 в docs/db-design.md)
 

@@ -3,6 +3,7 @@ package ru.vtb.api.tests.batm_bin;
 import io.qameta.allure.TmsLink;
 import io.restassured.path.json.JsonPath;
 import org.testng.annotations.Test;
+import ru.vtb.core.common.Groups;
 import ru.vtb.api.state.BaseAPIState;
 import ru.vtb.core.utils.BinHelper;
 import ru.vtb.core.utils.CommonHelper;
@@ -18,7 +19,7 @@ import static ru.vtb.core.data.static_data.S3Constants.IF_BATM_WAY_IN;
 
 public class BatmBinTests extends BaseAPIState {
 
-    @Test(description = "Проверка чтения бакета микросервисом",
+    @Test(groups = {Groups.BATM_BIN}, description = "Проверка чтения бакета микросервисом",
             dataProvider = "BatmBinFilenames", dataProviderClass = BatmBinDP.class)
     @TmsLink("BATM-277")
     public void testBATM277(String binMask) {
@@ -46,7 +47,7 @@ public class BatmBinTests extends BaseAPIState {
         softAssertAll();
     }
 
-    @Test(description = "Проверка взаимодействия  batm_bin  и Solar SUCCESS",
+    @Test(groups = {Groups.BATM_BIN}, description = "Проверка взаимодействия  batm_bin  и Solar SUCCESS",
             dataProvider = "BatmBinFilenames", dataProviderClass = BatmBinDP.class)
     @TmsLink("BATM-279")
     public void testBATM279(String binMask) {

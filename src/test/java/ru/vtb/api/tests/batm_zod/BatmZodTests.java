@@ -5,6 +5,7 @@ import io.restassured.path.json.JsonPath;
 import org.joda.time.DateTime;
 import org.testng.annotations.Ignore;
 import org.testng.annotations.Test;
+import ru.vtb.core.common.Groups;
 import ru.vtb.api.state.BaseAPIState;
 import ru.vtb.core.models.common.CommonModelHelper;
 import ru.vtb.core.models.kafka.batm_zod_in_batm_acc_route_s3_load_result.BatmZodInBatmAccRouteS3LoadResultRootMessage;
@@ -27,7 +28,7 @@ public class BatmZodTests extends BaseAPIState {
     // НЕРАБОЧИЙ: два сообщения SUTP_EVENTS по одному requestId должны различаться статусом, а тест ищет оба
     // только по requestId и полагается на удаление найденного сообщения из хранилища (см. docs/kafka-design.md)
     @Ignore
-    @Test(description = "Проверка обработки сообщения о выгрузке в Агрегатор")
+    @Test(groups = {Groups.BATM_ZOD}, description = "Проверка обработки сообщения о выгрузке в Агрегатор")
     @TmsLink("BATM-257")
     public void testBATM257() {
         var sutpToBatmMsg = SutpToBatmRootMessageGenerator.generate();
@@ -57,7 +58,7 @@ public class BatmZodTests extends BaseAPIState {
         softAssertAll();
     }
 
-    @Test(description = "Проверка успешного ЗОД в batm_transactions_agr")
+    @Test(groups = {Groups.BATM_ZOD}, description = "Проверка успешного ЗОД в batm_transactions_agr")
     @TmsLink("BATM-351")
     public void testBATM351() {
         String currDay = CommonHelper.getCurrentDateInFormat("yyyy-MM-dd");
