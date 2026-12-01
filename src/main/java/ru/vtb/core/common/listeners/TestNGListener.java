@@ -7,6 +7,7 @@ import org.testng.xml.XmlSuite;
 import ru.vtb.core.common.Log;
 import ru.vtb.core.common.RetryAnalyzer;
 import ru.vtb.core.db.SessionFactories;
+import ru.vtb.core.utils.S3Service;
 import ru.vtb.core.utils.kafka.KafkaRuntimeRegistry;
 import ru.vtb.core.utils.sql.DataSources;
 
@@ -63,15 +64,28 @@ public class TestNGListener implements ITestListener, ISuiteListener, IInvokedMe
 
     @Override
     public void onFinish(ISuite suite) {
-        try {
-            KafkaRuntimeRegistry.stop();
-        } finally {
-            // SessionFactory держит ссылку на пул — закрывается раньше пулов
+        // каждое закрытие выполняется, даже если предыдущее упало; SessionFactory держит ссылку на пул — раньше пулов
+        closeAll(KafkaRuntimeRegistry::stop, SessionFactories::closeAll, DataSources::closeAll, S3Service::closeSharedClient);
+    }
+
+    /**
+     * Выполняет все действия; первая ошибка пробрасывается, остальные добавляются к ней как suppressed.
+     */
+    static void closeAll(Runnable... actions) {
+        RuntimeException failure = null;
+        for (Runnable action : actions) {
             try {
-                SessionFactories.closeAll();
-            } finally {
-                DataSources.closeAll();
+                action.run();
+            } catch (RuntimeException e) {
+                if (failure == null) {
+                    failure = e;
+                } else {
+                    failure.addSuppressed(e);
+                }
             }
+        }
+        if (failure != null) {
+            throw failure;
         }
     }
 

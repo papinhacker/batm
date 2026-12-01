@@ -9,6 +9,7 @@ import ru.vtb.core.utils.CommonHelper;
 import ru.vtb.core.utils.UfxHelper;
 import ru.vtb.core.utils.kafka.Described;
 
+import java.io.File;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -33,8 +34,8 @@ public final class KafkaConditions {
     /**
      * @return rrn транзакций, которые попадут в JSON клиринга по файлу (та же конвертация, что делает тест: UfxHelper)
      */
-    public static Set<String> rrnsOfUfx(String b2lFilename) {
-        return rrnsOf(CommonHelper.deserializeJsonToObject(UfxHelper.generateJsonUfxFileFromBase2Like(b2lFilename),
+    public static Set<String> rrnsOfUfx(File b2lFile) {
+        return rrnsOf(CommonHelper.deserializeJsonToObject(UfxHelper.generateJsonUfxFileFromBase2Like(b2lFile),
                 BatmClearingOutBatmTransAgrDataRootMessage.class));
     }
 

@@ -73,70 +73,70 @@ public class NotTests extends BaseAPIState {
 
         s3Service.putObject(IF_BATM_WAY_IN, BATM_OUTPUT, f1);
         var t1 = KafkaHelper.await(BATM_CLEARING_OUT_BATM_TRANS_AGR_DATA, BatmClearingOutBatmTransAgrDataRootMessage.class,
-                KafkaConditions.clearingWithAnyRrn(KafkaConditions.rrnsOfUfx(n1)), Duration.ofSeconds(long_timeout)).getTransactions();
+                KafkaConditions.clearingWithAnyRrn(KafkaConditions.rrnsOfUfx(f1)), Duration.ofSeconds(long_timeout)).getTransactions();
         Log.debug("t1 - " + t1.size());
         bodies.addAll(t1);
-        var myJson1 = CommonHelper.deserializeJsonToObject(UfxHelper.generateJsonUfxFileFromBase2Like(n1), BatmClearingOutBatmTransAgrDataRootMessage.class);
+        var myJson1 = CommonHelper.deserializeJsonToObject(UfxHelper.generateJsonUfxFileFromBase2Like(f1), BatmClearingOutBatmTransAgrDataRootMessage.class);
         for (var t : myJson1.getTransactions()) {
             expectedRRNs.add(t.getRrn());
         }
 
         s3Service.putObject(IF_BATM_WAY_IN, BATM_OUTPUT, f2);
         var t2 = KafkaHelper.await(BATM_CLEARING_OUT_BATM_TRANS_AGR_DATA, BatmClearingOutBatmTransAgrDataRootMessage.class,
-                KafkaConditions.clearingWithAnyRrn(KafkaConditions.rrnsOfUfx(n2)), Duration.ofSeconds(long_timeout)).getTransactions();
+                KafkaConditions.clearingWithAnyRrn(KafkaConditions.rrnsOfUfx(f2)), Duration.ofSeconds(long_timeout)).getTransactions();
         Log.debug("t2 - " + t2.size());
         bodies.addAll(t2);
-        var myJson2 = CommonHelper.deserializeJsonToObject(UfxHelper.generateJsonUfxFileFromBase2Like(n2), BatmClearingOutBatmTransAgrDataRootMessage.class);
+        var myJson2 = CommonHelper.deserializeJsonToObject(UfxHelper.generateJsonUfxFileFromBase2Like(f2), BatmClearingOutBatmTransAgrDataRootMessage.class);
         for (var t : myJson1.getTransactions()) {
             expectedRRNs.add(t.getRrn());
         }
 
         s3Service.putObject(IF_BATM_WAY_IN, BATM_OUTPUT, f3);
         var t3 = KafkaHelper.await(BATM_CLEARING_OUT_BATM_TRANS_AGR_DATA, BatmClearingOutBatmTransAgrDataRootMessage.class,
-                KafkaConditions.clearingWithAnyRrn(KafkaConditions.rrnsOfUfx(n3)), Duration.ofSeconds(long_timeout)).getTransactions();
+                KafkaConditions.clearingWithAnyRrn(KafkaConditions.rrnsOfUfx(f3)), Duration.ofSeconds(long_timeout)).getTransactions();
         Log.debug("t3 - " + t3.size());
         bodies.addAll(t3);
-        var myJson3 = CommonHelper.deserializeJsonToObject(UfxHelper.generateJsonUfxFileFromBase2Like(n3), BatmClearingOutBatmTransAgrDataRootMessage.class);
+        var myJson3 = CommonHelper.deserializeJsonToObject(UfxHelper.generateJsonUfxFileFromBase2Like(f3), BatmClearingOutBatmTransAgrDataRootMessage.class);
         for (var t : myJson1.getTransactions()) {
             expectedRRNs.add(t.getRrn());
         }
 
         s3Service.putObject(IF_BATM_WAY_IN, BATM_OUTPUT, f4);
         var t4 = KafkaHelper.await(BATM_CLEARING_OUT_BATM_TRANS_AGR_DATA, BatmClearingOutBatmTransAgrDataRootMessage.class,
-                KafkaConditions.clearingWithAnyRrn(KafkaConditions.rrnsOfUfx(n4)), Duration.ofSeconds(long_timeout)).getTransactions();
+                KafkaConditions.clearingWithAnyRrn(KafkaConditions.rrnsOfUfx(f4)), Duration.ofSeconds(long_timeout)).getTransactions();
         Log.debug("t4 - " + t4.size());
         bodies.addAll(t4);
-        var myJson4 = CommonHelper.deserializeJsonToObject(UfxHelper.generateJsonUfxFileFromBase2Like(n4), BatmClearingOutBatmTransAgrDataRootMessage.class);
+        var myJson4 = CommonHelper.deserializeJsonToObject(UfxHelper.generateJsonUfxFileFromBase2Like(f4), BatmClearingOutBatmTransAgrDataRootMessage.class);
         for (var t : myJson4.getTransactions()) {
             expectedRRNs.add(t.getRrn());
         }
 
         s3Service.putObject(IF_BATM_WAY_IN, BATM_OUTPUT, f5);
         var t5 = KafkaHelper.await(BATM_CLEARING_OUT_BATM_TRANS_AGR_DATA, BatmClearingOutBatmTransAgrDataRootMessage.class,
-                KafkaConditions.clearingWithAnyRrn(KafkaConditions.rrnsOfUfx(n5)), Duration.ofSeconds(long_timeout)).getTransactions();
+                KafkaConditions.clearingWithAnyRrn(KafkaConditions.rrnsOfUfx(f5)), Duration.ofSeconds(long_timeout)).getTransactions();
         Log.debug("t5 - " + t5.size());
         bodies.addAll(t5);
-        var myJson5 = CommonHelper.deserializeJsonToObject(UfxHelper.generateJsonUfxFileFromBase2Like(n5), BatmClearingOutBatmTransAgrDataRootMessage.class);
+        var myJson5 = CommonHelper.deserializeJsonToObject(UfxHelper.generateJsonUfxFileFromBase2Like(f5), BatmClearingOutBatmTransAgrDataRootMessage.class);
         for (var t : myJson5.getTransactions()) {
             expectedRRNs.add(t.getRrn());
         }
 
         s3Service.putObject(IF_BATM_WAY_IN, BATM_OUTPUT, f6);
         var t6 = KafkaHelper.await(BATM_CLEARING_OUT_BATM_TRANS_AGR_DATA, BatmClearingOutBatmTransAgrDataRootMessage.class,
-                KafkaConditions.clearingWithAnyRrn(KafkaConditions.rrnsOfUfx(n6)), Duration.ofSeconds(long_timeout)).getTransactions();
+                KafkaConditions.clearingWithAnyRrn(KafkaConditions.rrnsOfUfx(f6)), Duration.ofSeconds(long_timeout)).getTransactions();
         Log.debug("t6 - " + t6.size());
         bodies.addAll(t6);
-        var myJson6 = CommonHelper.deserializeJsonToObject(UfxHelper.generateJsonUfxFileFromBase2Like(n6), BatmClearingOutBatmTransAgrDataRootMessage.class);
+        var myJson6 = CommonHelper.deserializeJsonToObject(UfxHelper.generateJsonUfxFileFromBase2Like(f6), BatmClearingOutBatmTransAgrDataRootMessage.class);
         for (var t : myJson6.getTransactions()) {
             expectedRRNs.add(t.getRrn());
         }
 
         s3Service.putObject(IF_BATM_WAY_IN, BATM_OUTPUT, f7);
         var t7 = KafkaHelper.await(BATM_CLEARING_OUT_BATM_TRANS_AGR_DATA, BatmClearingOutBatmTransAgrDataRootMessage.class,
-                KafkaConditions.clearingWithAnyRrn(KafkaConditions.rrnsOfUfx(n7)), Duration.ofSeconds(long_timeout)).getTransactions();
+                KafkaConditions.clearingWithAnyRrn(KafkaConditions.rrnsOfUfx(f7)), Duration.ofSeconds(long_timeout)).getTransactions();
         Log.debug("t7 - " + t7.size());
         bodies.addAll(t7);
-        var myJson7 = CommonHelper.deserializeJsonToObject(UfxHelper.generateJsonUfxFileFromBase2Like(n7), BatmClearingOutBatmTransAgrDataRootMessage.class);
+        var myJson7 = CommonHelper.deserializeJsonToObject(UfxHelper.generateJsonUfxFileFromBase2Like(f7), BatmClearingOutBatmTransAgrDataRootMessage.class);
         for (var t : myJson7.getTransactions()) {
             expectedRRNs.add(t.getRrn());
         }

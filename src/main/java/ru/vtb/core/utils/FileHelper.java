@@ -10,6 +10,21 @@ public class FileHelper {
     private FileHelper() {
     }
 
+    /**
+     * Создаёт новый каталог с уникальным именем внутри parent (parent создаётся при необходимости).
+     * Подходит для параллельных тестов: файлы с одинаковыми именами из разных вызовов не перетирают друг друга.
+     *
+     * @return созданный каталог, например tempFiles/downloadedFiles/s3-123456789
+     */
+    public static Path createUniqueDirectory(String parent, String prefix) {
+        try {
+            Path parentPath = Files.createDirectories(Path.of(parent));
+            return Files.createTempDirectory(parentPath, prefix);
+        } catch (IOException e) {
+            throw new UncheckedIOException("Не удалось создать каталог в '%s': %s".formatted(parent, e.getMessage()), e);
+        }
+    }
+
     public static File writeLinesToFile(List<String> lines, String path) {
         File file = new File(path);
         try (FileWriter fw = new FileWriter(file);
