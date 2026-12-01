@@ -21,15 +21,19 @@ import static ru.vtb.core.data.static_data.dto.TransactionDto.CORP_TO_JSON_M_F_T
 
 public class BatmTransAgrToAggregatorTests extends TransAgrSteps {
 
-    private static final String TO_AGGREGATOR_ATM_ID_M_T = CommonHelper.getRandomFromList(DBHelper.TransAgr.getTerminalIdsToAggregator(true));
-    private static final String TO_AGGREGATOR_ATM_ID_M_F = CommonHelper.getRandomFromList(DBHelper.TransAgr.getTerminalIdsToAggregator(false));
+    /**
+     * @return случайный терминал агрегатора (atm_migration = migrated); читается из БД в момент использования
+     */
+    private static String toAggregatorAtmId(boolean migrated) {
+        return CommonHelper.getRandomFromList(DBHelper.TransAgr.getTerminalIdsToAggregator(migrated));
+    }
 
     @Test(groups = {Groups.BATM_TRANSACTIONS_AGR}, description = "Проверка Маршрутизации проводок в витрину 298cto без миграции")
     @TmsLink("BATM-337")
     public void testBATM337() {
         String b2lFilename = B2LHelper.generateBase2LikeFileName(_298cto);
         List<TransactionDto> trans = new ArrayList<>();
-        String terminalId = TO_AGGREGATOR_ATM_ID_M_F;
+        String terminalId = toAggregatorAtmId(false);
         trans.addAll(B2LHelper.getBundleOfWithdrawalAndWithdrawalReversedAndCashInTransactions(Map.of(
                 ACCOUNT_NUMBER, VISA_VTB.genRandAccNum(),
                 TERMINAL_ID, terminalId)));
@@ -48,7 +52,7 @@ public class BatmTransAgrToAggregatorTests extends TransAgrSteps {
     public void testBATM341() {
         String b2lFilename = B2LHelper.generateBase2LikeFileName(_298cto);
         List<TransactionDto> trans = new ArrayList<>();
-        String terminalId = TO_AGGREGATOR_ATM_ID_M_T;
+        String terminalId = toAggregatorAtmId(true);
         trans.addAll(B2LHelper.getBundleOfWithdrawalAndWithdrawalReversedAndCashInTransactions(Map.of(
                 ACCOUNT_NUMBER, VISA_VTB.genRandAccNum(),
                 TERMINAL_ID, terminalId)));
@@ -67,7 +71,7 @@ public class BatmTransAgrToAggregatorTests extends TransAgrSteps {
     public void testBATM342() {
         String b2lFilename = B2LHelper.generateBase2LikeFileName(VTB24_038cto);
         List<TransactionDto> trans = new ArrayList<>();
-        String terminalId = TO_AGGREGATOR_ATM_ID_M_T;
+        String terminalId = toAggregatorAtmId(true);
         trans.addAll(B2LHelper.getBundleOfWithdrawalAndWithdrawalReversedAndCashInTransactions(Map.of(
                 ACCOUNT_NUMBER, VISA_VTB.genRandAccNum(),
                 TERMINAL_ID, terminalId)));
@@ -86,7 +90,7 @@ public class BatmTransAgrToAggregatorTests extends TransAgrSteps {
     public void testBATM437() {
         String b2lFilename = B2LHelper.generateBase2LikeFileName(CORP_038cto);
         List<TransactionDto> trans = new ArrayList<>();
-        String terminalId = TO_AGGREGATOR_ATM_ID_M_F;
+        String terminalId = toAggregatorAtmId(false);
         trans.addAll(B2LHelper.getBundleOfWithdrawalAndWithdrawalReversedTransactions(Map.of(
                 ACCOUNT_NUMBER, VISA_VTB.genRandAccNum(),
                 TERMINAL_ID, terminalId)));
@@ -105,7 +109,7 @@ public class BatmTransAgrToAggregatorTests extends TransAgrSteps {
     public void testBATM438() {
         String b2lFilename = B2LHelper.generateBase2LikeFileName(CORP_038cto);
         List<TransactionDto> trans = new ArrayList<>();
-        String terminalId = TO_AGGREGATOR_ATM_ID_M_T;
+        String terminalId = toAggregatorAtmId(true);
         trans.addAll(B2LHelper.getBundleOfWithdrawalAndWithdrawalReversedTransactions(Map.of(
                 ACCOUNT_NUMBER, VISA_VTB.genRandAccNum(),
                 TERMINAL_ID, terminalId)));
@@ -124,7 +128,7 @@ public class BatmTransAgrToAggregatorTests extends TransAgrSteps {
     public void testBATM439() {
         String b2lFilename = B2LHelper.generateBase2LikeFileName(D_038cto);
         List<TransactionDto> trans = new ArrayList<>();
-        String terminalId = TO_AGGREGATOR_ATM_ID_M_T;
+        String terminalId = toAggregatorAtmId(true);
         trans.addAll(B2LHelper.getAllTransactionTypes(Map.of(
                 ACCOUNT_NUMBER, VISA_VTB.genRandAccNum(),
                 TERMINAL_ID, terminalId)));
@@ -168,7 +172,7 @@ public class BatmTransAgrToAggregatorTests extends TransAgrSteps {
     public void testBATM478() {
         String b2lFilename = B2LHelper.generateBase2LikeFileName(CORP_038ctd);
         List<TransactionDto> trans = new ArrayList<>();
-        String terminalId = TO_AGGREGATOR_ATM_ID_M_T;
+        String terminalId = toAggregatorAtmId(true);
         trans.add(B2LHelper.getNewCashInTransactionReference(Map.of(
                 ACCOUNT_NUMBER, VISA_VTB.genRandAccNum(),
                 TERMINAL_ID, terminalId)));

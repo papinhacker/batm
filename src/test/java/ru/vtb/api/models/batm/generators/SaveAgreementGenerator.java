@@ -18,31 +18,21 @@ import static ru.vtb.core.data.static_data.MapsKeysConstants.*;
 public class SaveAgreementGenerator {
 
 
-    private static final String currentBankingDate = DBHelper.TransAgr.getCurrentBankDate();
-
-    private static String agreementNumber;
-    private static String contractNumber;
-    private static String mcc;
-    private static ProductRef productRef;
-    private static Accessors accessors;
-    private static Client client;
-    private static String terminalType;
-    private static String accountNumber;
-
-    private static void initFields(Map<String, Object> fields) {
-        agreementNumber = (String) fields.getOrDefault(AGREEMENT_NUMBER, generateRandomAgreementNumber());
-        contractNumber = (String) fields.getOrDefault(CONTRACT_NUMBER, RandomStringUtils.insecure().nextNumeric(8));
-        mcc = (String) fields.getOrDefault(MCC, "6011");
-        terminalType = (String) fields.getOrDefault(TERMINAL_TYPE, ATM_TERMINAL);
-        productRef = (ProductRef) fields.getOrDefault(PRODUCT_REF, new ProductRef(Parameters.builder().code(
+    /**
+     * Состояние генерации — локальные переменные (раньше — изменяемые static-поля под synchronized); опердень
+     * читается из БД при вызове, а не при загрузке класса.
+     */
+    public static RootPOJO generateSaveAgreementModel(Map<String, Object> fields) {
+        String currentBankingDate = DBHelper.TransAgr.getCurrentBankDate();
+        String agreementNumber = (String) fields.getOrDefault(AGREEMENT_NUMBER, generateRandomAgreementNumber());
+        String contractNumber = (String) fields.getOrDefault(CONTRACT_NUMBER, RandomStringUtils.insecure().nextNumeric(8));
+        String mcc = (String) fields.getOrDefault(MCC, "6011");
+        String terminalType = (String) fields.getOrDefault(TERMINAL_TYPE, ATM_TERMINAL);
+        ProductRef productRef = (ProductRef) fields.getOrDefault(PRODUCT_REF, new ProductRef(Parameters.builder().code(
                 terminalType.equals(ATM_TERMINAL) ? ATM_PRODUCT : ADM_PRODUCT).build()));
-        accessors = (Accessors) fields.get(ACCESSORS);
-        client = (Client) fields.get(CLIENT);
-        accountNumber = (String) fields.getOrDefault(ACCOUNT_NUMBER, generateRandomAccountNumber());
-    }
-
-    public static synchronized RootPOJO generateSaveAgreementModel(Map<String, Object> fields) {
-        initFields(fields);
+        Accessors accessors = (Accessors) fields.get(ACCESSORS);
+        Client client = (Client) fields.get(CLIENT);
+        String accountNumber = (String) fields.getOrDefault(ACCOUNT_NUMBER, generateRandomAccountNumber());
 
         AgreementRef agreementRef = AgreementRef.builder().parameters(Parameters.builder().number(agreementNumber).build()).build();
         FinInstitutionRef finInstitutionRef = new FinInstitutionRef(Parameters.builder().code(FIVE_ZEROES).build());
