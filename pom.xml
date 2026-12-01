@@ -36,6 +36,8 @@
         <hikaricp.version>7.0.2</hikaricp.version>
         <h2.version>2.3.232</h2.version>
         <hibernate.version>6.6.59.Final</hibernate.version>
+        <assertj.version>3.27.7</assertj.version>
+        <json-unit.version>3.5.0</json-unit.version>
     </properties>
 
     <dependencies>
@@ -145,6 +147,17 @@
             <groupId>com.fasterxml.jackson.datatype</groupId>
             <artifactId>jackson-datatype-jsr310</artifactId>
             <version>${jackson.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.assertj</groupId>
+            <artifactId>assertj-core</artifactId>
+            <version>${assertj.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>net.javacrumbs.json-unit</groupId>
+            <artifactId>json-unit-assertj</artifactId>
+            <version>${json-unit.version}</version>
+            <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>org.simplejavamail</groupId>

@@ -31,6 +31,7 @@ import static ru.vtb.core.data.static_data.KafkaTopic.*;
 import static ru.vtb.core.data.static_data.MapsKeysConstants.*;
 import static ru.vtb.core.data.static_data.S3Constants.AGGREGATION;
 import static ru.vtb.core.data.static_data.S3Constants.IF_BATM_AGR_OUT;
+import static org.assertj.core.api.Assertions.assertThat;
 
 public class BatmAccRouteS3Tests extends BaseAPIState {
 
@@ -207,13 +208,12 @@ public class BatmAccRouteS3Tests extends BaseAPIState {
 
         List<TransactionsItem> actualBodies = getBodiesFromCSVFile(csvList);
         List<TransactionsItem> expectedBodies = accRouteS3msg.getTransactions();
-        expectedBodies.forEach(t -> t.setAtmId(null));
         Collections.sort(expectedBodies);
         Collections.sort(actualBodies);
 
         //check bodies
-        softAssertEquals(actualBodies, expectedBodies,
-                "Записи о транзакциях в CSV файла для агрегатора несоответсвуют отправленым транзакциям");
+        softCheck("Записи о транзакциях в CSV файла для агрегатора несоответсвуют отправленым транзакциям",
+                () -> assertThat(actualBodies).usingRecursiveComparison().ignoringFields("atmId").isEqualTo(expectedBodies));
 
         //check footer
         softAssertEquals(csvList.get(csvList.size() - 1)[1], Integer.toString(csvList.size() - 2),

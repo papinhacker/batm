@@ -1,6 +1,7 @@
 package ru.vtb.api.tests.batm_trans_agr;
 
 import io.restassured.path.json.JsonPath;
+import ru.vtb.api.common.utils.DbRowComparison;
 import ru.vtb.api.common.utils.KafkaConditions;
 import ru.vtb.api.state.BaseAPIState;
 import ru.vtb.core.data.static_data.SemiTransaction;
@@ -14,9 +15,11 @@ import ru.vtb.core.utils.KafkaHelper;
 import ru.vtb.core.utils.UfxHelper;
 import ru.vtb.core.utils.kafka.Described;
 
+import java.math.BigDecimal;
 import java.time.Duration;
 import java.util.*;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static ru.vtb.core.data.static_data.KafkaTopic.*;
 
 /**
@@ -80,7 +83,16 @@ public abstract class TransAgrSteps extends BaseAPIState {
         fromDB.sort(comp);
         expected.sort(comp);
 
-        softAssertEquals(fromDB.toString(), expected.toString(), "Данные транзакций неверно записались в таблицу 'clearing_data'");
+        // по значениям: только ожидаемые колонки (sic, trn, card_number, atm_migration не проверяются — см. закомментированные
+        // строки выше), суммы — как числа; раньше сравнивался toString() всех 15 колонок с 11 ожидаемыми
+        Set<String> columns = expected.isEmpty() ? Set.of() : expected.get(0).keySet();
+        Set<String> amounts = Set.of("amount", "amount_fee");
+        var actualValues = DbRowComparison.normalize(fromDB, columns, amounts);
+        var expectedValues = DbRowComparison.normalize(expected, columns, amounts);
+        softCheck("Данные транзакций неверно записались в таблицу 'clearing_data'",
+                () -> assertThat(actualValues).usingRecursiveComparison()
+                        .withComparatorForType(DbRowComparison.AMOUNT_COMPARATOR, BigDecimal.class)
+                        .isEqualTo(expectedValues));
     }
 
     private void checkSemiTransactions(BatmClearingOutBatmTransAgrDataRootMessage expected, BatmAccRouteS3InBatmTransAgrDataRootMessage actual) {

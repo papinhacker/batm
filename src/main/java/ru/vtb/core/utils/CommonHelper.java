@@ -1,15 +1,13 @@
 package ru.vtb.core.utils;
 
-import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.dataformat.xml.XmlMapper;
 import com.github.javafaker.Faker;
 import org.awaitility.Awaitility;
 import org.awaitility.core.ConditionTimeoutException;
 import org.joda.time.DateTime;
 import org.testng.Assert;
+import ru.vtb.core.common.JsonMappers;
 import ru.vtb.core.common.Log;
 
 import java.io.File;
@@ -45,8 +43,7 @@ public class CommonHelper {
 
     public static String serializeToJsonStringIgnoringNullableFields(Object model) {
         try {
-            return new ObjectMapper().setSerializationInclusion(JsonInclude.Include.NON_NULL)
-                    .writerWithDefaultPrettyPrinter().writeValueAsString(model);
+            return JsonMappers.JSON_NON_NULL_PRETTY.writeValueAsString(model);
         } catch (JsonProcessingException e) {
             throw new RuntimeException("Не удалось сериализовать POJO в Json. Причина: " + e.getMessage());
         }
@@ -54,8 +51,7 @@ public class CommonHelper {
 
     public static String serializeToJsonString(Object model) {
         try {
-            return new ObjectMapper().setSerializationInclusion(JsonInclude.Include.ALWAYS)
-                    .writerWithDefaultPrettyPrinter().writeValueAsString(model);
+            return JsonMappers.JSON_PRETTY.writeValueAsString(model);
         } catch (JsonProcessingException e) {
             throw new RuntimeException("Не удалось сериализовать POJO в Json. Причина: " + e.getMessage());
         }
@@ -63,7 +59,7 @@ public class CommonHelper {
 
     public static <T> T deserializeXmlToObject(String xml, Class<T> clazz) {
         try {
-            return new XmlMapper().readValue(xml, clazz);
+            return JsonMappers.XML.readValue(xml, clazz);
         } catch (IOException e) {
             throw new RuntimeException("Unable to deserialize xml to object '%s'".formatted(clazz.getName()));
         }
@@ -71,7 +67,7 @@ public class CommonHelper {
 
     public static <T> T deserializeXmlToObject(File xml, Class<T> clazz) {
         try {
-            return new XmlMapper().readValue(xml, clazz);
+            return JsonMappers.XML.readValue(xml, clazz);
         } catch (IOException e) {
             throw new RuntimeException("Unable to deserialize xml to object '%s'".formatted(clazz.getName()));
         }
@@ -79,7 +75,7 @@ public class CommonHelper {
 
     public static <T> T deserializeJsonToObject(String json, Class<T> clazz) {
         try {
-            return new ObjectMapper().readValue(json, clazz);
+            return JsonMappers.JSON.readValue(json, clazz);
         } catch (IOException e) {
             Log.error("Bad json:%n%s".formatted(json));
             throw new RuntimeException("Unable to deserialize json to object '%s'. Reason is: %s".formatted(clazz.getName(), e.getMessage()), e);
@@ -88,7 +84,7 @@ public class CommonHelper {
 
     public static <T> T deserializeJsonToObject(File json, Class<T> clazz) {
         try {
-            return new ObjectMapper().readValue(json, clazz);
+            return JsonMappers.JSON.readValue(json, clazz);
         } catch (IOException e) {
             Log.error("Bad json:%n%s".formatted(json));
             throw new RuntimeException("Unable to deserialize json to object '%s'. Reason is: %s".formatted(clazz.getName(), e.getMessage()), e);
@@ -97,8 +93,8 @@ public class CommonHelper {
 
     public static String convertJsonToXml(String json) {
         try {
-            JsonNode jsonNode = new ObjectMapper().readTree(json);
-            return new XmlMapper().writeValueAsString(jsonNode)
+            JsonNode jsonNode = JsonMappers.JSON.readTree(json);
+            return JsonMappers.XML.writeValueAsString(jsonNode)
                     .replace("<ObjectNode>", "<?xml version=\"1.0\" encoding=\"UTF-8\"?>")
                     .replace("</ObjectNode>", "");
         } catch (IOException e) {

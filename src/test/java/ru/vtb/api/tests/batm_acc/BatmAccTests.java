@@ -29,6 +29,7 @@ import ru.vtb.core.utils.kafka.Described;
 import java.time.Duration;
 
 import static ru.vtb.core.data.static_data.KafkaTopic.*;
+import static org.assertj.core.api.Assertions.assertThat;
 
 public class BatmAccTests extends BaseAPIState {
 
@@ -55,13 +56,9 @@ public class BatmAccTests extends BaseAPIState {
         var actual = KafkaHelper.await(BATM_ACC_OUT_BATM_TRANS_ACC, BatmAccOutBatmTransAccRootMessage.class,
                 Described.of("account=" + accountNumber, m -> accountNumber.equals(m.getAccount())),
                 Duration.ofSeconds(orcTimeout));
-        actual.setMessageId(null);
         var exp = BatmAccOutBatmTransAccRootMessageGenerator.convertFromBatmAccInBatmDevicesAccRootMessage(msg);
-        exp.setMessageId(null);
-        softAssertEquals(
-                actual,
-                exp,
-                "В топик 'batm_acc-out-batm_trans-acc' пришло сообщение с невереными данными");
+        softCheck("В топик 'batm_acc-out-batm_trans-acc' пришло сообщение с невереными данными",
+                () -> assertThat(actual).usingRecursiveComparison().ignoringFields("messageId").isEqualTo(exp));
 
         softAssertAll();
     }

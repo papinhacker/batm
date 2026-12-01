@@ -13,7 +13,6 @@ import ru.vtb.core.utils.kafka.KafkaRuntimeRegistry;
 import ru.vtb.core.utils.kafka.KafkaSearch;
 import ru.vtb.core.utils.kafka.TopicStore;
 import ru.vtb.core.common.EnvConstants;
-import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.time.Duration;
 import java.util.ArrayList;
@@ -83,7 +82,7 @@ public class KafkaHelper {
                     } catch (NumberFormatException e) {
                         throw new IllegalStateException("Некорректное значение 'kafka.report.last.n': '%s'".formatted(lastN), e);
                     }
-                    search = new KafkaSearch(Duration.ofMillis(200), n, KafkaSearch.Reporter.ALLURE, new ObjectMapper(),
+                    search = new KafkaSearch(Duration.ofMillis(200), n, KafkaSearch.Reporter.ALLURE, ru.vtb.core.common.JsonMappers.JSON,
                             java.time.Clock.systemUTC());
                 }
                 current = search;

@@ -32,6 +32,8 @@ import static ru.vtb.core.data.static_data.KafkaTopic.*;
 import static ru.vtb.core.data.static_data.MapsKeysConstants.*;
 import static ru.vtb.core.models.kafka.batm_in_siorus_devices.generators.BatmInSiorusDevicesMessageGenerator.generateSIORHeader;
 import static ru.vtb.core.utils.CommonHelper.serializeToJsonStringIgnoringNullableFields;
+import static org.assertj.core.api.Assertions.assertThat;
+import static net.javacrumbs.jsonunit.assertj.JsonAssertions.assertThatJson;
 
 public class BatmSiorIntegrationTests extends BaseAPIState {
 
@@ -42,11 +44,9 @@ public class BatmSiorIntegrationTests extends BaseAPIState {
         var incomingMessage = BatmInSiorusDevicesMessageGenerator.generate(Map.of(ID, id));
         KafkaHelper.sendMessage(BATM_IN_SIORUS_DEVICES, incomingMessage, false);
         var body = incomingMessage.getBody();
-        body.setAccounts(null);
-
-        softAssertEquals(BatmInSiorusDevicesMessageGenerator.generateBodyFromDBSource(DBHelper.Devices.getDeviceDataByDeviceId(id, long_timeout).get(0)),
-                body,
-                "В БД не создалась запись полученного договора");
+        var fromDb = BatmInSiorusDevicesMessageGenerator.generateBodyFromDBSource(DBHelper.Devices.getDeviceDataByDeviceId(id, long_timeout).get(0));
+        softCheck("В БД не создалась запись полученного договора",
+                () -> assertThat(fromDb).usingRecursiveComparison().ignoringFields("accounts").isEqualTo(body));
 
         var kafkaResponse = KafkaHelper.await(BATM_CLEARING_IN_BATM_DEVICES_ATM, BatmClearingInBatmDevicesAtmRootMessage.class,
                 Described.of("atmId=" + id, m -> id.equals(m.getAtmId())), Duration.ofSeconds(timeout));
@@ -64,9 +64,9 @@ public class BatmSiorIntegrationTests extends BaseAPIState {
 
         var dpMsg = KafkaHelper.await(BATM_DP_IN_BATM_DEVICES_ATM, BatmDpInBatmDevicesAtmRootMessage.class,
                 Described.of("id=" + id, m -> id.equals(m.getId())), Duration.ofSeconds(timeout));
-        dpMsg.setUpdateTime(null);
-        softAssertEquals(dpMsg, BatmDpInBatmDevicesAtmRootMessageGenerator.generate(incomingMessage),
-                "В топик 'batm_dp-in-batm_devices-atm' не пришло сообщение");
+        var expectedDpMsg = BatmDpInBatmDevicesAtmRootMessageGenerator.generate(incomingMessage);
+        softCheck("В топик 'batm_dp-in-batm_devices-atm' не пришло сообщение",
+                () -> assertThat(dpMsg).usingRecursiveComparison().ignoringFields("updateTime").isEqualTo(expectedDpMsg));
         softAssertAll();
     }
 
@@ -392,11 +392,7 @@ public class BatmSiorIntegrationTests extends BaseAPIState {
                 .accounts(accs)
                 .atmType("atm")
                 .build();
-        actualToBatmAccMsg.setMessageId(null);
-
-        softAssertEquals(
-                actualToBatmAccMsg.toJson(),
-                exp.toJson(),
-                "В batm acc было передано неверное сообщение");
+        softCheck("В batm acc было передано неверное сообщение",
+                () -> assertThatJson(actualToBatmAccMsg.toJson()).whenIgnoringPaths("messageId").isEqualTo(exp.toJson()));
     }
 }
