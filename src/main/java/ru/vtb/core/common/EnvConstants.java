@@ -14,7 +14,6 @@ public class EnvConstants {
      ***************************/
 
     private static final String ENV = getEnvironment();
-    private static final String ENCRYPTION_KEY = System.getProperty("ekey");
 
     /* common constants */
     public static final String FILE_SEPARATOR = FileSystems.getDefault().getSeparator();
@@ -49,8 +48,7 @@ public class EnvConstants {
     /* s3 data */
     public static final String S3_URI = getProperty("s3.uri");
     public static final String S3_PORT = getProperty("s3.port");
-    public static final String S3_ACCESS_KEY = getEncryptedProperty("s3.access.key");
-    public static final String S3_SECRET_KEY = getEncryptedProperty("s3.secret.key");
+    /* ключи доступа S3 — секреты: getEncryptedProperty("s3.access.key") / ("s3.secret.key") в момент использования */
     public static final String S3_REGION = getProperty("s3.region");
     public static final String S3_PROTOCOL = getProperty("s3.protocol");
 
@@ -58,7 +56,7 @@ public class EnvConstants {
 
     /* smtp data */
     public static final String SMTP_LOGIN = getProperty("smtp.login");
-    public static final String SMTP_PASSWORD = getEncryptedProperty("smtp.password");
+    /* пароль SMTP — секрет: getEncryptedProperty("smtp.password") в момент использования */
     public static final String SMTP_HOST = getProperty("smtp.host");
 
     private static String getEnvironment() {
@@ -97,18 +95,20 @@ public class EnvConstants {
         return PROPERTIES.getProperty(key);
     }
 
+    /**
+     * Секрет по ключу properties: переменная окружения AT_&lt;КЛЮЧ&gt;, иначе расшифрованное значение
+     * (ENC2 или старый DES) — см. {@link Secrets}. Нет значения — null; ошибка — {@link SecretException} с именем ключа.
+     */
     public static String getEncryptedProperty(String key) {
-        return decrypt(getProperty(key));
+        return secret(key, getProperty(key));
     }
 
     /**
-     * Расшифровывает значение ключом -Dekey; без ключа или для null возвращает значение как есть.
+     * Секрет, значение которого уже прочитано (например, из старого ключа): key — имя для переменной окружения
+     * и текста ошибок.
      */
-    public static String decrypt(String value) {
-        if (value == null || StringUtils.isEmpty(ENCRYPTION_KEY)) {
-            return value;
-        }
-        return new EncryptionSettings(ENCRYPTION_KEY).decryptString(value);
+    public static String secret(String key, String rawValue) {
+        return Secrets.get(key, rawValue);
     }
 
 }
