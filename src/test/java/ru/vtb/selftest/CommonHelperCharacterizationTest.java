@@ -157,35 +157,44 @@ public class CommonHelperCharacterizationTest {
                 () -> CommonHelper.parseDateFromPatternToAnotherPattern("yyyy-MM-dd", "yyyyMMdd", "26.11.2026"));
         assertEquals(e.getMessage(),
                 "Unable to parse date '26.11.2026' from pattern 'yyyy-MM-dd' to pattern 'yyyyMMdd'");
-        assertTrue(e.getCause() instanceof java.text.ParseException, "cause: " + e.getCause());
+        assertTrue(e.getCause() instanceof java.time.format.DateTimeParseException, "cause: " + e.getCause());
     }
 
-    // KNOWN-BUG: SimpleDateFormat нестрогий (lenient) — несуществующие даты молча переносятся.
-    @Test(groups = {"selftest"}, description = "Несуществующая дата не падает, а переносится (KNOWN-BUG)")
-    public void parseDateIsLenient() {
-        assertEquals(CommonHelper.parseDateFromPatternToAnotherPattern("yyyyMMdd", "yyyy-MM-dd", "20241332"), "2025-02-01");
-        assertEquals(CommonHelper.parseDateFromPatternToAnotherPattern("yyyy-MM-dd", "yyyy-MM-dd", "2026-02-30"), "2026-03-02");
-        assertEquals(CommonHelper.parseDateFromPatternToAnotherPattern("HHmmss", "HH:mm:ss", "256161"), "02:02:01");
-        // KNOWN-BUG: микросекунды Postgres-timestamp (Timestamp.toString) по шаблону ".SSS" читаются как миллисекунды:
-        // 123456 мс = +2 мин 3 с, поэтому около полуночи дата сдвигается на следующий день
-        // (так разбираются даты в BatmBinTests:31 и BatmClearingSingleThreadTests:34).
+    // Раньше (SimpleDateFormat, нестрогий разбор) несуществующие даты молча переносились — теперь ошибка.
+    @Test(groups = {"selftest"}, description = "Несуществующая дата или время -> ошибка (раньше молча переносились)")
+    public void parseDateRejectsNonexistentDates() {
+        expectThrows(RuntimeException.class, () -> CommonHelper.parseDateFromPatternToAnotherPattern("yyyyMMdd", "yyyy-MM-dd", "20241332"));
+        expectThrows(RuntimeException.class, () -> CommonHelper.parseDateFromPatternToAnotherPattern("yyyy-MM-dd", "yyyy-MM-dd", "2026-02-30"));
+        expectThrows(RuntimeException.class, () -> CommonHelper.parseDateFromPatternToAnotherPattern("HHmmss", "HH:mm:ss", "256161"));
+    }
+
+    // Раньше 6 цифр после точки по ".SSS" читались как миллисекунды (123456 мс = +2 мин 3 с, около полуночи — сдвиг даты),
+    // а ".12" — как 12 мс. Теперь это доля секунды, как в Postgres Timestamp.toString.
+    @Test(groups = {"selftest"}, description = "Доли секунды: '.123456' — 0.123456 с, '.12' — 120 мс")
+    public void parseDateReadsFractionOfSecond() {
         assertEquals(CommonHelper.parseDateFromPatternToAnotherPattern("yyyy-MM-dd HH:mm:ss.SSS", "yyyy-MM-dd HH:mm:ss",
-                "2026-11-26 23:59:59.123456"), "2026-11-27 00:02:02");
-        // ".12" — это 12 мс, а не 120.
-        assertEquals(CommonHelper.parseDateFromPatternToAnotherPattern("ss.SSS", "ss.SSS", "59.12"), "59.012");
+                "2026-11-26 23:59:59.123456"), "2026-11-26 23:59:59");
+        assertEquals(CommonHelper.parseDateFromPatternToAnotherPattern("yyyy-MM-dd HH:mm:ss.SSS", "yyyy-MM-dd",
+                "2026-11-26 23:59:59.123456"), "2026-11-26");
+        assertEquals(CommonHelper.parseDateFromPatternToAnotherPattern("ss.SSS", "ss.SSS", "59.12"), "59.120");
     }
 
-    // KNOWN-BUG: хвост строки после разобранной даты игнорируется (SimpleDateFormat.parse не требует разбора всей строки).
-    @Test(groups = {"selftest"}, description = "Мусор после даты игнорируется (KNOWN-BUG)")
-    public void parseDateIgnoresTrailingGarbage() {
-        assertEquals(CommonHelper.parseDateFromPatternToAnotherPattern("yyyy-MM-dd", "yyyyMMdd", "2026-11-26garbage"), "20261126");
-        // KNOWN-BUG: строка длиннее шаблона из одних цифр. Последнее поле (dd) забирает ВСЕ оставшиеся цифры:
-        // "26143043" дней от 2026-11 -> год 73604. Ошибки нет, дата молча становится бессмысленной.
-        assertEquals(CommonHelper.parseDateFromPatternToAnotherPattern("yyyyMMdd", "yyyy-MM-dd", "20261126143043"), "73604-01-20");
+    // Раньше хвост после даты игнорировался, а лишние цифры уходили в последнее поле (год 73604) — теперь ошибка.
+    @Test(groups = {"selftest"}, description = "Мусор после даты и лишние цифры -> ошибка (раньше игнорировались)")
+    public void parseDateRejectsTrailingText() {
+        expectThrows(RuntimeException.class, () -> CommonHelper.parseDateFromPatternToAnotherPattern("yyyy-MM-dd", "yyyyMMdd", "2026-11-26garbage"));
+        expectThrows(RuntimeException.class, () -> CommonHelper.parseDateFromPatternToAnotherPattern("yyyyMMdd", "yyyy-MM-dd", "20261126143043"));
     }
 
-    @Test(groups = {"selftest"}, description = "Разделители не обязаны совпадать по количеству цифр: '2026-1-5' принимается")
-    public void parseDateAcceptsShortFields() {
-        assertEquals(CommonHelper.parseDateFromPatternToAnotherPattern("yyyy-MM-dd", "yyyyMMdd", "2026-1-5"), "20260105");
+    // Раньше '2026-1-5' по 'yyyy-MM-dd' принималось — теперь ширина полей строгая.
+    @Test(groups = {"selftest"}, description = "Неверная ширина поля ('2026-1-5' по 'yyyy-MM-dd') -> ошибка")
+    public void parseDateRejectsShortFields() {
+        expectThrows(RuntimeException.class, () -> CommonHelper.parseDateFromPatternToAnotherPattern("yyyy-MM-dd", "yyyyMMdd", "2026-1-5"));
+    }
+
+    @Test(groups = {"selftest"}, description = "Datafaker с Locale.of(\"ru\", \"RU\") даёт кириллические адреса")
+    public void russianFakerProducesCyrillic() {
+        String city = CommonHelper.rusFaker.address().cityName();
+        assertTrue(city.chars().anyMatch(c -> Character.UnicodeBlock.of(c) == Character.UnicodeBlock.CYRILLIC), city);
     }
 }

@@ -1,7 +1,7 @@
 package ru.vtb.common;
 
+import ru.vtb.core.utils.Dates;
 import io.qameta.allure.TmsLink;
-import org.joda.time.DateTime;
 import org.simplejavamail.api.email.Email;
 import org.simplejavamail.api.mailer.Mailer;
 import org.simplejavamail.api.mailer.config.TransportStrategy;
@@ -180,7 +180,7 @@ public class NotTests extends BaseAPIState {
     public void generateDataForUAT() {
         String maskPostfix = "01"
                 .concat(".")
-                .concat(String.format("%03d", Integer.parseInt(new DateTime().dayOfYear().getAsString())));
+                .concat(String.format("%03d", Dates.now().getDayOfYear()));
 
         List<String[]> migratedCorp = new ArrayList<>();
         List<String[]> notMigratedCorp = new ArrayList<>();

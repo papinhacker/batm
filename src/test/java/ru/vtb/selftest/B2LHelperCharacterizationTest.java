@@ -1,7 +1,10 @@
 package ru.vtb.selftest;
 
-import org.joda.time.DateTime;
-import org.joda.time.DateTimeUtils;
+import ru.vtb.core.utils.Dates;
+
+import java.time.Clock;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.DataProvider;
@@ -34,7 +37,7 @@ public class B2LHelperCharacterizationTest {
 
     @AfterMethod(alwaysRun = true)
     public void resetJodaClock() {
-        DateTimeUtils.setCurrentMillisSystem();
+        Dates.resetClock();
         B2LHelper.issuedFileNames().reset();
     }
 
@@ -52,9 +55,9 @@ public class B2LHelperCharacterizationTest {
             description = "Имя файла = маска + префикс 01-05 или 21-25 + '.' + трёхзначный день года")
     public void generatedNameHasMaskPrefixAndDayOfYear(B2LMask mask) {
         // фиксированная дата: на реальной дате в начале года пул имён (10 x день года) меньше числа итераций
-        DateTimeUtils.setCurrentMillisFixed(new DateTime(2027, 12, 1, 12, 0).getMillis());
+        Dates.setClock(fixedAt(LocalDateTime.of(2027, 12, 1, 12, 0)));
         Pattern pattern = Pattern.compile(Pattern.quote(mask.getName()) + "(\\d{2})\\.(\\d{3})");
-        int todayDayOfYear = new DateTime().getDayOfYear();
+        int todayDayOfYear = Dates.now().getDayOfYear();
         Set<String> prefixes = new HashSet<>();
         for (int i = 0; i < ITERATIONS; i++) {
             String name = B2LHelper.generateBase2LikeFileName(mask);
@@ -79,7 +82,7 @@ public class B2LHelperCharacterizationTest {
 
     @Test(groups = {"selftest"}, description = "2 января возможны дни 001 и 002, оба выпадают")
     public void secondOfJanuaryGivesDay001Or002() {
-        DateTimeUtils.setCurrentMillisFixed(new DateTime(2027, 1, 2, 12, 0).getMillis());
+        Dates.setClock(fixedAt(LocalDateTime.of(2027, 1, 2, 12, 0)));
         Set<String> days = new HashSet<>();
         for (int i = 0; i < 20; i++) { // 2 дня x 10 имён
             String name = B2LHelper.generateBase2LikeFileName(B2LMask.D_038cto);
@@ -91,7 +94,7 @@ public class B2LHelperCharacterizationTest {
     // Регрессия: раньше 1 января падало IllegalArgumentException (nextInt(1, 1)).
     @Test(groups = {"selftest"}, description = "1 января день всегда 001")
     public void firstOfJanuaryGivesDay001() {
-        DateTimeUtils.setCurrentMillisFixed(new DateTime(2027, 1, 1, 12, 0).getMillis());
+        Dates.setClock(fixedAt(LocalDateTime.of(2027, 1, 1, 12, 0)));
         for (int i = 0; i < 10; i++) { // 10 имён на день; 11-е — ошибка (B2LFileNameRegistryTest)
             assertTrue(B2LHelper.generateBase2LikeFileName(B2LMask.D_038cto).endsWith(".001"));
         }
@@ -99,7 +102,7 @@ public class B2LHelperCharacterizationTest {
 
     @Test(groups = {"selftest"}, description = "31 декабря високосного года возможен день 366")
     public void lastDayOfLeapYearReaches366() {
-        DateTimeUtils.setCurrentMillisFixed(new DateTime(2028, 12, 31, 12, 0).getMillis());
+        Dates.setClock(fixedAt(LocalDateTime.of(2028, 12, 31, 12, 0)));
         boolean seen366 = false;
         for (int i = 0; i < 5000 && !seen366; i++) {
             String name = B2LHelper.generateBase2LikeFileName(B2LMask.D_038cto);
@@ -162,5 +165,11 @@ public class B2LHelperCharacterizationTest {
     public void recognizeUnknownMaskThrows() {
         RuntimeException e = expectThrows(RuntimeException.class, () -> B2LMask.recognize("base2like"));
         assertEquals(e.getMessage(), "Unable to recognize file mask of file - base2like");
+    }
+
+    /** Фиксированные часы: местное время в зоне JVM по умолчанию (как раньше joda DateTimeUtils.setCurrentMillisFixed) */
+    private static Clock fixedAt(LocalDateTime local) {
+        ZoneId zone = ZoneId.systemDefault();
+        return Clock.fixed(local.atZone(zone).toInstant(), zone);
     }
 }

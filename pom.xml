@@ -12,8 +12,7 @@
     <description>Проект автоматизации тестирования группы 'Програмный комплекс УС и АДМ'</description>
 
     <properties>
-        <maven.compiler.source>17</maven.compiler.source>
-        <maven.compiler.target>17</maven.compiler.target>
+        <maven.compiler.release>21</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <!--Testing stack-->
         <testng.version>7.4.0</testng.version>
@@ -25,7 +24,11 @@
         <restassured.version>6.0.0</restassured.version>
         <lombok.version>1.18.46</lombok.version>
         <postgresql.version>42.7.11</postgresql.version>
-        <javafacker.vesrion>1.0.2</javafacker.vesrion>
+        <datafaker.version>3.0.0</datafaker.version>
+        <jackson-annotations.version>2.22</jackson-annotations.version>
+        <jakarta.persistence.version>3.1.0</jakarta.persistence.version>
+        <commons-io.version>2.15.1</commons-io.version>
+        <jetbrains-runtime-annotations.version>1.0.1</jetbrains-runtime-annotations.version>
         <awssdk.version>2.46.15</awssdk.version>
         <kafka.version>4.3.0</kafka.version>
         <awaitility.version>4.3.0</awaitility.version>
@@ -56,6 +59,7 @@
             <groupId>io.qameta.allure</groupId>
             <artifactId>allure-rest-assured</artifactId>
             <version>${allure.version}</version>
+            <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>org.apache.commons</groupId>
@@ -81,11 +85,7 @@
             <groupId>io.rest-assured</groupId>
             <artifactId>rest-assured</artifactId>
             <version>${restassured.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>io.rest-assured</groupId>
-            <artifactId>json-schema-validator</artifactId>
-            <version>${restassured.version}</version>
+            <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>org.projectlombok</groupId>
@@ -96,11 +96,13 @@
             <groupId>org.postgresql</groupId>
             <artifactId>postgresql</artifactId>
             <version>${postgresql.version}</version>
+            <!-- JDBC-драйвер: в коде не импортируется, нужен при выполнении (и selftest-ам) -->
+            <scope>runtime</scope>
         </dependency>
         <dependency>
-            <groupId>com.github.javafaker</groupId>
-            <artifactId>javafaker</artifactId>
-            <version>${javafacker.vesrion}</version>
+            <groupId>net.datafaker</groupId>
+            <artifactId>datafaker</artifactId>
+            <version>${datafaker.version}</version>
         </dependency>
         <dependency>
             <groupId>software.amazon.awssdk</groupId>
@@ -127,11 +129,86 @@
             <groupId>com.networknt</groupId>
             <artifactId>json-schema-validator</artifactId>
             <version>${json-schema-validator.version}</version>
+            <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>com.opencsv</groupId>
             <artifactId>opencsv</artifactId>
             <version>${opencsv.version}</version>
+        </dependency>
+        <!-- Явно объявленные библиотеки, классы которых импортируются (раньше приходили транзитивно) -->
+        <dependency>
+            <groupId>com.fasterxml.jackson.core</groupId>
+            <artifactId>jackson-core</artifactId>
+            <version>${jackson.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.fasterxml.jackson.core</groupId>
+            <artifactId>jackson-annotations</artifactId>
+            <version>${jackson-annotations.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>software.amazon.awssdk</groupId>
+            <artifactId>sdk-core</artifactId>
+            <version>${awssdk.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>software.amazon.awssdk</groupId>
+            <artifactId>aws-core</artifactId>
+            <version>${awssdk.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>software.amazon.awssdk</groupId>
+            <artifactId>auth</artifactId>
+            <version>${awssdk.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>software.amazon.awssdk</groupId>
+            <artifactId>regions</artifactId>
+            <version>${awssdk.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>software.amazon.awssdk</groupId>
+            <artifactId>http-client-spi</artifactId>
+            <version>${awssdk.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>software.amazon.awssdk</groupId>
+            <artifactId>utils</artifactId>
+            <version>${awssdk.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>jakarta.persistence</groupId>
+            <artifactId>jakarta.persistence-api</artifactId>
+            <version>${jakarta.persistence.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>commons-io</groupId>
+            <artifactId>commons-io</artifactId>
+            <version>${commons-io.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>io.qameta.allure</groupId>
+            <artifactId>allure-java-commons</artifactId>
+            <version>${allure.version}</version>
+        </dependency>
+        <dependency>
+            <!-- org.jetbrains.annotations.NotNull в моделях Kafka -->
+            <groupId>com.github.bbottema</groupId>
+            <artifactId>jetbrains-runtime-annotations</artifactId>
+            <version>${jetbrains-runtime-annotations.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>io.rest-assured</groupId>
+            <artifactId>json-path</artifactId>
+            <version>${restassured.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.simplejavamail</groupId>
+            <artifactId>core-module</artifactId>
+            <version>${simple-java-mail.version}</version>
+            <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>com.zaxxer</groupId>
@@ -163,6 +240,7 @@
             <groupId>org.simplejavamail</groupId>
             <artifactId>simple-java-mail</artifactId>
             <version>${simple-java-mail.version}</version>
+            <scope>test</scope>
         </dependency>
     </dependencies>
 
@@ -226,11 +304,23 @@
                 <version>${allure-maven.version}</version>
             </plugin>
             <plugin>
+                <!-- mvn dependency:analyze: библиотеки, нужные только во время выполнения (классы не импортируются) -->
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-dependency-plugin</artifactId>
+                <configuration>
+                    <usedDependencies>
+                        <!-- JDBC-драйвер: загружается по jdbc:postgresql URL -->
+                        <usedDependency>org.postgresql:postgresql</usedDependency>
+                        <!-- слушатель TestNG, подключается через ServiceLoader -->
+                        <usedDependency>io.qameta.allure:allure-testng</usedDependency>
+                    </usedDependencies>
+                </configuration>
+            </plugin>
+            <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>
                 <configuration>
-                    <source>16</source>
-                    <target>16</target>
+                    <release>21</release>
                     <!-- Офлайн-тесты фреймворка компилируются только в профиле selftest:
                          обычная сборка и fat-jar остаются прежними -->
                     <testExcludes>
@@ -279,6 +369,16 @@
             </dependencies>
             <build>
                 <plugins>
+                    <plugin>
+                        <!-- в selftest postgresql импортируется (PGSimpleDataSource) — помечать его не нужно -->
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-dependency-plugin</artifactId>
+                        <configuration>
+                            <usedDependencies combine.self="override">
+                                <usedDependency>io.qameta.allure:allure-testng</usedDependency>
+                            </usedDependencies>
+                        </configuration>
+                    </plugin>
                     <plugin>
                         <groupId>org.apache.maven.plugins</groupId>
                         <artifactId>maven-compiler-plugin</artifactId>

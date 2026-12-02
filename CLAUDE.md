@@ -3,7 +3,7 @@
 Фреймворк автотестов для сервисов BATM. API тестируемых систем — Kafka, S3, PostgreSQL, немного REST. UI нет.
 
 ## Стек и запуск
-- Java 17, Maven, TestNG 7.4.0 (не обновлять без промпта 7.1 — ломается вложение лога в Allure),
+- Java 21 (JDK 21+ на CI: Locale.of и др.), Maven, TestNG 7.4.0 (не обновлять без промпта 7.1 — ломается вложение лога в Allure),
   Allure, Jackson, Lombok, kafka-clients, AWS SDK v2 (S3), Awaitility.
 - Ядро: src/main/java/ru/vtb/core. Тесты: src/test/java/ru/vtb/api/tests. Архив: ru.vtb.api.tests.archive (не запускается).
 - CI: fat-jar (ru.vtb.core.common.test_runners.TestsRunner) на TeamCity, Jenkins и собственной CI. Исходники

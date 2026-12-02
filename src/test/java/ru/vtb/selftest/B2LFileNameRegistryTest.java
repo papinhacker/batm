@@ -1,7 +1,10 @@
 package ru.vtb.selftest;
 
-import org.joda.time.DateTime;
-import org.joda.time.DateTimeUtils;
+import ru.vtb.core.utils.Dates;
+
+import java.time.Clock;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
@@ -25,13 +28,13 @@ public class B2LFileNameRegistryTest {
 
     @AfterMethod(alwaysRun = true)
     public void resetClock() {
-        DateTimeUtils.setCurrentMillisSystem();
+        Dates.resetClock();
         B2LHelper.issuedFileNames().reset();
     }
 
     @Test(groups = {"selftest"}, description = "1 января: 10 разных имён подряд, 11-е — ошибка 'использованы все 10 имён'")
     public void tenNamesThenError() {
-        DateTimeUtils.setCurrentMillisFixed(new DateTime(2027, 1, 1, 12, 0).getMillis());
+        Dates.setClock(fixedAt(LocalDateTime.of(2027, 1, 1, 12, 0)));
         Set<String> names = new HashSet<>();
         for (int i = 0; i < 10; i++) {
             assertTrue(names.add(B2LHelper.generateBase2LikeFileName(B2LMask.D_038cto)), "повтор имени: " + names);
@@ -50,7 +53,7 @@ public class B2LFileNameRegistryTest {
 
     @Test(groups = {"selftest"}, description = "Исчерпанный день — берётся другой день со свободными именами (2 января: 20 имён)")
     public void exhaustedDayFallsBackToAnotherDay() {
-        DateTimeUtils.setCurrentMillisFixed(new DateTime(2027, 1, 2, 12, 0).getMillis());
+        Dates.setClock(fixedAt(LocalDateTime.of(2027, 1, 2, 12, 0)));
         Set<String> names = new HashSet<>();
         Set<String> days = new HashSet<>();
         for (int i = 0; i < 20; i++) {
@@ -66,7 +69,7 @@ public class B2LFileNameRegistryTest {
 
     @Test(groups = {"selftest"}, description = "Параллельные вызовы (8 потоков x 100) не дают дублей; префиксы 06/26 не выдаются")
     public void parallelCallsGiveNoDuplicates() throws Exception {
-        DateTimeUtils.setCurrentMillisFixed(new DateTime(2027, 12, 1, 12, 0).getMillis());
+        Dates.setClock(fixedAt(LocalDateTime.of(2027, 12, 1, 12, 0)));
         ExecutorService pool = Executors.newFixedThreadPool(8);
         List<Future<List<String>>> futures = new ArrayList<>();
         try {
@@ -94,7 +97,7 @@ public class B2LFileNameRegistryTest {
 
     @Test(groups = {"selftest"}, description = "Явный postfix регистрируется: генератор его не выдаёт, повтор явного имени — ошибка")
     public void explicitPostfixIsRegistered() {
-        DateTimeUtils.setCurrentMillisFixed(new DateTime(2027, 1, 1, 12, 0).getMillis());
+        Dates.setClock(fixedAt(LocalDateTime.of(2027, 1, 1, 12, 0)));
         assertEquals(B2LHelper.generateBase2LikeFileName(B2LMask.D_038cto, "01.001"), "D_038cto01.001");
         Set<String> generated = new HashSet<>();
         for (int i = 0; i < 9; i++) {
@@ -106,5 +109,11 @@ public class B2LFileNameRegistryTest {
         IllegalStateException repeat = expectThrows(IllegalStateException.class,
                 () -> B2LHelper.generateBase2LikeFileName(B2LMask.D_038cto, "01.001"));
         assertTrue(repeat.getMessage().startsWith("имя B2L-файла 'D_038cto01.001' уже выдано в этом прогоне"), repeat.getMessage());
+    }
+
+    /** Фиксированные часы: местное время в зоне JVM по умолчанию (как раньше joda DateTimeUtils.setCurrentMillisFixed) */
+    private static Clock fixedAt(LocalDateTime local) {
+        ZoneId zone = ZoneId.systemDefault();
+        return Clock.fixed(local.atZone(zone).toInstant(), zone);
     }
 }
