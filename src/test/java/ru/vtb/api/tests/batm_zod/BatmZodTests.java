@@ -1,8 +1,9 @@
 package ru.vtb.api.tests.batm_zod;
 
+import java.time.ZonedDateTime;
+import ru.vtb.core.utils.Dates;
 import io.qameta.allure.TmsLink;
 import io.restassured.path.json.JsonPath;
-import org.joda.time.DateTime;
 import org.testng.annotations.Ignore;
 import org.testng.annotations.Test;
 import ru.vtb.core.common.Groups;
@@ -17,7 +18,6 @@ import ru.vtb.core.utils.CommonHelper;
 import ru.vtb.core.utils.DBHelper;
 import ru.vtb.core.utils.KafkaHelper;
 
-import java.text.SimpleDateFormat;
 import ru.vtb.api.common.utils.KafkaConditions;
 import java.time.Duration;
 
@@ -87,7 +87,7 @@ public class BatmZodTests extends BaseAPIState {
 
             softAssertEquals(
                     DBHelper.TransAgrSrv.getCurrentBankDate(),
-                    new SimpleDateFormat("yyyy-MM-dd").format(new DateTime().plusDays(1).toDate()),
+                    bankDateAfterSwitch(Dates.now()),
                     "error");
 
             softAssertEquals(
@@ -106,4 +106,10 @@ public class BatmZodTests extends BaseAPIState {
         }
     }
 
+    /**
+     * @return ожидаемая бизнес-дата после переключения дня: завтра, "yyyy-MM-dd"
+     */
+    public static String bankDateAfterSwitch(ZonedDateTime now) {
+        return Dates.formatter("yyyy-MM-dd").format(now.plusDays(1));
+    }
 }

@@ -2,18 +2,18 @@ package ru.vtb.core.utils;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
-import com.github.javafaker.Faker;
+import net.datafaker.Faker;
 import org.awaitility.Awaitility;
 import org.awaitility.core.ConditionTimeoutException;
-import org.joda.time.DateTime;
 import org.testng.Assert;
 import ru.vtb.core.common.JsonMappers;
 import ru.vtb.core.common.Log;
 
 import java.io.File;
 import java.io.IOException;
-import java.text.ParseException;
-import java.text.SimpleDateFormat;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeParseException;
 import java.util.*;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
@@ -21,7 +21,7 @@ import java.util.function.Supplier;
 
 public class CommonHelper {
 
-    public static final Faker rusFaker = new Faker(new Locale("ru", "RUS"));
+    public static final Faker rusFaker = new Faker(Locale.of("ru", "RU"));
     public static final Faker usFaker = new Faker(Locale.US);
 
     private CommonHelper() {
@@ -29,13 +29,14 @@ public class CommonHelper {
 
     // yyyy-MM-dd'T'HH:mm:ss.SSS
     public static String getCurrentDateInFormat(String pattern) {
-        return new SimpleDateFormat(pattern).format(new Date());
+        return Dates.formatter(pattern).format(Dates.now());
     }
 
     public static String parseDateFromPatternToAnotherPattern(String originalPattern, String newPattern, String date) {
         try {
-            return new SimpleDateFormat(newPattern).format(new SimpleDateFormat(originalPattern).parse(date));
-        } catch (ParseException e) {
+            LocalDateTime parsed = LocalDateTime.from(Dates.parser(originalPattern).parse(date));
+            return Dates.formatter(newPattern).format(parsed.atZone(Dates.clock().getZone()));
+        } catch (DateTimeParseException e) {
             throw new RuntimeException("Unable to parse date '%s' from pattern '%s' to pattern '%s'"
                     .formatted(date, originalPattern, newPattern), e);
         }
@@ -107,10 +108,9 @@ public class CommonHelper {
      * (1 января — всегда "001")
      */
     public static String getNumericDayOfYearBeforeCurrentDate() {
-        DateTime dateTime = new DateTime();
+        LocalDate today = LocalDate.now(Dates.clock());
         return String.format("%03d",
-                Integer.parseInt(dateTime.minusDays(ThreadLocalRandom.current().nextInt(0, dateTime.getDayOfYear()))
-                        .dayOfYear().getAsString()));
+                today.minusDays(ThreadLocalRandom.current().nextInt(0, today.getDayOfYear())).getDayOfYear());
     }
 
     public static void sleep(long millis) {

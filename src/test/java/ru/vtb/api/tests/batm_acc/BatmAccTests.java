@@ -1,7 +1,8 @@
 package ru.vtb.api.tests.batm_acc;
 
+import java.time.ZonedDateTime;
+import ru.vtb.core.utils.Dates;
 import io.qameta.allure.TmsLink;
-import org.joda.time.DateTime;
 import org.testng.annotations.Ignore;
 import org.testng.annotations.Test;
 import ru.vtb.core.common.Groups;
@@ -22,7 +23,6 @@ import ru.vtb.core.utils.CommonHelper;
 import ru.vtb.core.utils.DBHelper;
 import ru.vtb.core.utils.KafkaHelper;
 
-import java.text.SimpleDateFormat;
 import java.util.Map;
 import java.util.UUID;
 import ru.vtb.core.utils.kafka.Described;
@@ -91,8 +91,7 @@ public class BatmAccTests extends BaseAPIState {
 
         var msg2 = BatmAccInBatmTransReversalRootMessage.builder()
                 .messageId(CommonModelHelper.generateRandomMessageId())
-                .transDate(new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss")
-                        .format(new DateTime().plusMinutes(10).toDate()))
+                .transDate(reversalTransDate(Dates.now()))
                 .atmId(msg.getAtmId())
                 .currency("643")
                 .build();
@@ -185,5 +184,12 @@ public class BatmAccTests extends BaseAPIState {
                 "Поле 'currency' имеет неверное значение в таблице active_accounts");
         softAssertEquals(databaseData.get("abs_base_branch"), msg.getAbsBaseBranch(),
                 "Поле 'abs_base_branch' имеет неверное значение в таблице active_accounts");
+    }
+
+    /**
+     * @return transDate сторно: сейчас + 10 минут, "yyyy-MM-dd'T'HH:mm:ss"
+     */
+    public static String reversalTransDate(ZonedDateTime now) {
+        return Dates.formatter("yyyy-MM-dd'T'HH:mm:ss").format(now.plusMinutes(10));
     }
 }

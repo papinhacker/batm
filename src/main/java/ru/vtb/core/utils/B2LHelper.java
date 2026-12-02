@@ -1,11 +1,9 @@
 package ru.vtb.core.utils;
 
-import org.joda.time.DateTime;
 import ru.vtb.core.data.static_data.B2LMask;
 import ru.vtb.core.data.static_data.dto.TransactionDto;
 
 import java.io.File;
-import java.text.SimpleDateFormat;
 import java.util.*;
 
 import static ru.vtb.core.common.EnvConstants.FILE_SEPARATOR;
@@ -79,7 +77,7 @@ public class B2LHelper {
             ISSUED_FILE_NAMES.register(name);
             return name;
         }
-        int today = new DateTime().getDayOfYear();
+        int today = Dates.now().getDayOfYear();
         int pickedDay = Integer.parseInt(CommonHelper.getNumericDayOfYearBeforeCurrentDate());
         return ISSUED_FILE_NAMES.next(mask.getName(), pickedDay, today);
     }
@@ -169,7 +167,7 @@ public class B2LHelper {
     }
 
     public static String convertB2lFileNameToUfx(String b2l) {
-        String currentYear = new SimpleDateFormat("yyyy").format(new Date());
+        String currentYear = Dates.formatter("yyyy").format(Dates.now());
         return b2l
                 .replace("CORP_", "")
                 .replace("D_038", "238")
@@ -181,7 +179,7 @@ public class B2LHelper {
     }
 
     public static String convertB2lFileNameToJsonUfx(String b2l) {
-        String currentYear = new SimpleDateFormat("yyyy").format(new Date());
+        String currentYear = Dates.formatter("yyyy").format(Dates.now());
         return b2l.concat("_").concat(currentYear).concat(".json");
     }
 
