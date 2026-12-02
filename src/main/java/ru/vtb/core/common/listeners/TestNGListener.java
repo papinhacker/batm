@@ -77,6 +77,9 @@ public class TestNGListener implements ITestListener, ISuiteListener, IInvokedMe
 
     @Override
     public void transform(ITestAnnotation annotation, Class testClass, Constructor testConstructor, Method testMethod) {
-        annotation.setRetryAnalyzer(RetryAnalyzer.class);
+        // тесты serial меняют общее состояние стенда: повтор после падения не применяется
+        if (!RetryAnalyzer.isSerial(annotation.getGroups())) {
+            annotation.setRetryAnalyzer(RetryAnalyzer.class);
+        }
     }
 }

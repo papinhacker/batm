@@ -28,7 +28,6 @@ public class BaseAPIState extends SoftAssertVerification {
     protected static final String TEMP_FILES_PATH = TEMP_FILES_FOLDER + FILE_SEPARATOR;
     protected static final String DOWNLOADED_FILES_PATH = TEMP_FILES_PATH + "downloadedFiles" + FILE_SEPARATOR;
 
-    protected static final Object monitor = new Object();
     protected long timeout = EnvConstants.TIMEOUT;
     protected long short_timeout = timeout / 3;
     protected long long_timeout = timeout * 7;

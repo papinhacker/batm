@@ -36,7 +36,10 @@ public class TestXmlComparisonTest {
             "batm-dp: только в TestXML: ru.vtb.api.tests.batm_dp.BatmDpTests#testBATM400",
             "batm-zod: только в группах: ru.vtb.api.tests.batm_zod.BatmZodTests#testBATM257",
             "batm-zod: только в группах: ru.vtb.api.tests.batm_zod.BatmZodTests#testBATM351",
-            "сьют не сервис (нет в Groups.SERVICES): not-tests");
+            "сьют не сервис (нет в Groups.SERVICES): not-tests",
+            // тесты меняют общее состояние стенда (бизнес-дата, запуск выгрузки) — serial; в TestXML их нет
+            "serial: только в группах: ru.vtb.api.tests.batm_zod.BatmZodTests#testBATM257",
+            "serial: только в группах: ru.vtb.api.tests.batm_zod.BatmZodTests#testBATM351");
 
     @Test(groups = {"selftest"}, description = "Для каждого сервиса набор методов по группе совпадает с TestXML (кроме известных расхождений)")
     public void groupsMatchTestXml() throws IOException {
