@@ -3,7 +3,7 @@
 Фреймворк автотестов для сервисов BATM. API тестируемых систем — Kafka, S3, PostgreSQL, немного REST. UI нет.
 
 ## Стек и запуск
-- Java 17, Maven, TestNG 7.4.0 (не обновлять без промпта 7.1 — ломается вложение лога в Allure),
+- Java 21 (JDK 21+ на CI: Locale.of и др.), Maven, TestNG 7.4.0 (не обновлять без промпта 7.1 — ломается вложение лога в Allure),
   Allure, Jackson, Lombok, kafka-clients, AWS SDK v2 (S3), Awaitility.
 - Ядро: src/main/java/ru/vtb/core. Тесты: src/test/java/ru/vtb/api/tests. Архив: ru.vtb.api.tests.archive (не запускается).
 - CI: fat-jar (ru.vtb.core.common.test_runners.TestsRunner) на TeamCity, Jenkins и собственной CI. Исходники
@@ -14,14 +14,17 @@
 
 ## Команды
 - Сборка: mvn -q test-compile
-- Офлайн-тесты фреймворка: mvn -q test -Pselftest
+- Офлайн-тесты фреймворка: mvn -q test (только ru.vtb.selftest; в fat-jar не попадают)
 - Fat-jar: mvn -q package -DskipTests
+- Вместо mvn можно ./mvnw (Maven 3.9.16 из зеркала). .mvn/maven.config подключает src/main/resources/settings.xml
+  к любому запуску из каталога проекта; явный -s в командной строке его перекрывает.
 
 ## Ограничения среды
 - Сетевого доступа к стендам (ift/preprod) нет. Не пытайся запускать тесты на стенде и не подбирай
   данные стенда (имена топиков, колонки, форматы) — спрашивай.
 - Данных со стенда (DDL, выгрузки, логи) не будет — только код репозитория и ответы пользователя.
-- Пароли лежат в properties в зашифрованном виде; ключ тебе не дают — не проси его.
+- Пароли лежат в properties в зашифрованном виде (ENC2, старые — DES); ключ тебе не дают — не проси его
+  и не запускай SecretTool.
 
 ## Правила работы
 - Меняй только то, что сказано в задаче. Не переформатируй и не переименовывай попутно.
@@ -47,11 +50,12 @@
 1. В properties каждого контура (test.properties в репозитории, preprod — на его контуре) добавить
    `kafka.<имя>.bootstrap.servers=...`. Необязательно: `kafka.<имя>.ssl.*` (truststore/keystore type, password,
    location) — чего нет, берётся у основного кластера `kafka.batm.ssl.*`; `kafka.<имя>.topic.prefix` — префикс
-   имён топиков на контуре. Пароли — зашифрованные `-Dekey` (ru.vtb.tools.SecretTool encrypt).
+   имён топиков на контуре. Пароли — `ENC2:` (ru.vtb.tools.SecretTool encrypt, ключ `-Dekey`); переопределение —
+   переменная окружения `AT_<КЛЮЧ>` (docs/preprod-migration.md, раздел про секреты).
 2. Добавить константу в `ru.vtb.core.data.static_data.KafkaCluster`: `<ИМЯ>` (в ключах — `<имя>` в нижнем регистре).
 3. Добавить топики в `KafkaTopic` с `KafkaCluster.<ИМЯ>` и моделью для десериализации (имя — без префикса контура).
 4. Проверить: пустой bootstrap — кластер выключен (WARNING, его тесты падают с «не запущено чтение»);
    при старте прогон ждёт фиксации позиций всех партиций, недоступный кластер или несуществующий топик
-   роняют весь прогон. Конфигурацию покрывает `mvn -q test -Pselftest` (KafkaClusterConfigTest).
+   роняют весь прогон. Конфигурацию покрывает `mvn -q test` (KafkaClusterConfigTest).
 5. В тестах искать только через `KafkaHelper.await` / `awaitAll` / `awaitRaw` / `assertNoMessage`
    (см. docs/kafka-design.md).

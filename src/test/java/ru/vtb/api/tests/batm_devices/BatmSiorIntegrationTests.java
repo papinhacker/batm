@@ -3,6 +3,7 @@ package ru.vtb.api.tests.batm_devices;
 import io.qameta.allure.TmsLink;
 import org.apache.commons.lang3.RandomStringUtils;
 import org.testng.annotations.Test;
+import ru.vtb.core.common.Groups;
 import ru.vtb.api.state.BaseAPIState;
 import ru.vtb.core.models.kafka.batm_acc_in_batm_devices_acc.AccountsItem;
 import ru.vtb.core.models.kafka.batm_acc_in_batm_devices_acc.BatmAccInBatmDevicesAccRootMessage;
@@ -31,21 +32,21 @@ import static ru.vtb.core.data.static_data.KafkaTopic.*;
 import static ru.vtb.core.data.static_data.MapsKeysConstants.*;
 import static ru.vtb.core.models.kafka.batm_in_siorus_devices.generators.BatmInSiorusDevicesMessageGenerator.generateSIORHeader;
 import static ru.vtb.core.utils.CommonHelper.serializeToJsonStringIgnoringNullableFields;
+import static org.assertj.core.api.Assertions.assertThat;
+import static net.javacrumbs.jsonunit.assertj.JsonAssertions.assertThatJson;
 
 public class BatmSiorIntegrationTests extends BaseAPIState {
 
-    @Test(description = "Проверка чтения/записи топиков кафки сервисом batm_integr_sior")
+    @Test(groups = {Groups.BATM_INTEGR_SIOR}, description = "Проверка чтения/записи топиков кафки сервисом batm_integr_sior")
     @TmsLink("BATM-197")
     public void testBATM197() {
         String id = RandomStringUtils.insecure().nextNumeric(8);
         var incomingMessage = BatmInSiorusDevicesMessageGenerator.generate(Map.of(ID, id));
         KafkaHelper.sendMessage(BATM_IN_SIORUS_DEVICES, incomingMessage, false);
         var body = incomingMessage.getBody();
-        body.setAccounts(null);
-
-        softAssertEquals(BatmInSiorusDevicesMessageGenerator.generateBodyFromDBSource(DBHelper.Devices.getDeviceDataByDeviceId(id, long_timeout).get(0)),
-                body,
-                "В БД не создалась запись полученного договора");
+        var fromDb = BatmInSiorusDevicesMessageGenerator.generateBodyFromDBSource(DBHelper.Devices.getDeviceDataByDeviceId(id, long_timeout).get(0));
+        softCheck("В БД не создалась запись полученного договора",
+                () -> assertThat(fromDb).usingRecursiveComparison().ignoringFields("accounts").isEqualTo(body));
 
         var kafkaResponse = KafkaHelper.await(BATM_CLEARING_IN_BATM_DEVICES_ATM, BatmClearingInBatmDevicesAtmRootMessage.class,
                 Described.of("atmId=" + id, m -> id.equals(m.getAtmId())), Duration.ofSeconds(timeout));
@@ -63,13 +64,13 @@ public class BatmSiorIntegrationTests extends BaseAPIState {
 
         var dpMsg = KafkaHelper.await(BATM_DP_IN_BATM_DEVICES_ATM, BatmDpInBatmDevicesAtmRootMessage.class,
                 Described.of("id=" + id, m -> id.equals(m.getId())), Duration.ofSeconds(timeout));
-        dpMsg.setUpdateTime(null);
-        softAssertEquals(dpMsg, BatmDpInBatmDevicesAtmRootMessageGenerator.generate(incomingMessage),
-                "В топик 'batm_dp-in-batm_devices-atm' не пришло сообщение");
+        var expectedDpMsg = BatmDpInBatmDevicesAtmRootMessageGenerator.generate(incomingMessage);
+        softCheck("В топик 'batm_dp-in-batm_devices-atm' не пришло сообщение",
+                () -> assertThat(dpMsg).usingRecursiveComparison().ignoringFields("updateTime").isEqualTo(expectedDpMsg));
         softAssertAll();
     }
 
-    @Test(description = "Проверка чтения/записи топиков кафки сервисом batm_devices негативный сценарий")
+    @Test(groups = {Groups.BATM_INTEGR_SIOR}, description = "Проверка чтения/записи топиков кафки сервисом batm_devices негативный сценарий")
     @TmsLink("BATM-275")
     public void testBATM275() {
         String id = RandomStringUtils.insecure().nextNumeric(8);
@@ -85,7 +86,7 @@ public class BatmSiorIntegrationTests extends BaseAPIState {
                 "В БД создалась запись полученного договора");
     }
 
-    @Test(description = "Фиксация входящих сообщений по АТМ/АДМ в статусе <>operation/new/decommissioned/utilized/withdrawn",
+    @Test(groups = {Groups.BATM_INTEGR_SIOR}, description = "Фиксация входящих сообщений по АТМ/АДМ в статусе <>operation/new/decommissioned/utilized/withdrawn",
             dataProvider = "BatmDevicesWrongAtmExplorationStatuses", dataProviderClass = BatmDevicesDP.class)
     @TmsLink("BATM-292")
     public void testBATM292(String atmExploitationStatus) {
@@ -109,7 +110,7 @@ public class BatmSiorIntegrationTests extends BaseAPIState {
         softAssertAll();
     }
 
-    @Test(description = "Проверка создания УС в филиале Крым 3779")
+    @Test(groups = {Groups.BATM_INTEGR_SIOR}, description = "Проверка создания УС в филиале Крым 3779")
     @TmsLink("BATM-310")
     public void testBATM310() {
         String id = RandomStringUtils.insecure().nextNumeric(8);
@@ -140,7 +141,7 @@ public class BatmSiorIntegrationTests extends BaseAPIState {
         softAssertAll();
     }
 
-    @Test(description = "Проверка создания УС 511 проекта")
+    @Test(groups = {Groups.BATM_INTEGR_SIOR}, description = "Проверка создания УС 511 проекта")
     @TmsLink("BATM-311")
     public void testBATM311() {
         String id = RandomStringUtils.insecure().nextNumeric(8);
@@ -171,7 +172,7 @@ public class BatmSiorIntegrationTests extends BaseAPIState {
         softAssertAll();
     }
 
-    @Test(description = "Проверка создания УС не 511 проект")
+    @Test(groups = {Groups.BATM_INTEGR_SIOR}, description = "Проверка создания УС не 511 проект")
     @TmsLink("BATM-312")
     public void testBATM312() {
         String id = RandomStringUtils.insecure().nextNumeric(8);
@@ -201,7 +202,7 @@ public class BatmSiorIntegrationTests extends BaseAPIState {
         softAssertAll();
     }
 
-    @Test(description = "Передача данных о счетах устройств из batm_devices в batm_acc")
+    @Test(groups = {Groups.BATM_INTEGR_SIOR}, description = "Передача данных о счетах устройств из batm_devices в batm_acc")
     @TmsLink("BATM-347")
     public void testBATM347() {
         String id = RandomStringUtils.insecure().nextNumeric(8);
@@ -225,7 +226,7 @@ public class BatmSiorIntegrationTests extends BaseAPIState {
         softAssertAll();
     }
 
-    @Test(description = "Проверка передачи данных по УС из batm_devices в batm_acc при изменении счетов")
+    @Test(groups = {Groups.BATM_INTEGR_SIOR}, description = "Проверка передачи данных по УС из batm_devices в batm_acc при изменении счетов")
     @TmsLink("BATM-348")
     public void testBATM348() {
         String id = RandomStringUtils.insecure().nextNumeric(8);
@@ -254,7 +255,7 @@ public class BatmSiorIntegrationTests extends BaseAPIState {
         softAssertAll();
     }
 
-    @Test(description = "Проверка передачи данных по УС из batm_devices в batm_acc при добавлении счетов")
+    @Test(groups = {Groups.BATM_INTEGR_SIOR}, description = "Проверка передачи данных по УС из batm_devices в batm_acc при добавлении счетов")
     @TmsLink("BATM-418")
     public void testBATM418() {
         String id = RandomStringUtils.insecure().nextNumeric(8);
@@ -302,7 +303,7 @@ public class BatmSiorIntegrationTests extends BaseAPIState {
         softAssertAll();
     }
 
-    @Test(description = "Проверка перемещения АТМ/АДМ")
+    @Test(groups = {Groups.BATM_INTEGR_SIOR}, description = "Проверка перемещения АТМ/АДМ")
     @TmsLink("BATM-434")
     public void testBATM434() {
         String id = RandomStringUtils.insecure().nextNumeric(8);
@@ -331,7 +332,7 @@ public class BatmSiorIntegrationTests extends BaseAPIState {
         softAssertAll();
     }
 
-    @Test(description = "Проверка создания АТМ/АДМ")
+    @Test(groups = {Groups.BATM_INTEGR_SIOR}, description = "Проверка создания АТМ/АДМ")
     @TmsLink("BATM-435")
     public void testBATM435() {
         String id = RandomStringUtils.insecure().nextNumeric(8);
@@ -353,7 +354,7 @@ public class BatmSiorIntegrationTests extends BaseAPIState {
         softAssertAll();
     }
 
-    @Test(description = "Замена счетов в договоре")
+    @Test(groups = {Groups.BATM_INTEGR_SIOR}, description = "Замена счетов в договоре")
     @TmsLink("BATM-436")
     public void testBATM436() {
         String id = RandomStringUtils.insecure().nextNumeric(8);
@@ -391,11 +392,7 @@ public class BatmSiorIntegrationTests extends BaseAPIState {
                 .accounts(accs)
                 .atmType("atm")
                 .build();
-        actualToBatmAccMsg.setMessageId(null);
-
-        softAssertEquals(
-                actualToBatmAccMsg.toJson(),
-                exp.toJson(),
-                "В batm acc было передано неверное сообщение");
+        softCheck("В batm acc было передано неверное сообщение",
+                () -> assertThatJson(actualToBatmAccMsg.toJson()).whenIgnoringPaths("messageId").isEqualTo(exp.toJson()));
     }
 }

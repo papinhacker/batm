@@ -5,7 +5,6 @@ import io.qameta.allure.restassured.AllureRestAssured;
 import io.restassured.RestAssured;
 import org.apache.commons.lang3.RandomStringUtils;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
-import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.BeforeSuite;
 import org.testng.annotations.Listeners;
@@ -29,7 +28,6 @@ public class BaseAPIState extends SoftAssertVerification {
     protected static final String TEMP_FILES_PATH = TEMP_FILES_FOLDER + FILE_SEPARATOR;
     protected static final String DOWNLOADED_FILES_PATH = TEMP_FILES_PATH + "downloadedFiles" + FILE_SEPARATOR;
 
-    protected static final Object monitor = new Object();
     protected long timeout = EnvConstants.TIMEOUT;
     protected long short_timeout = timeout / 3;
     protected long long_timeout = timeout * 7;
@@ -39,7 +37,8 @@ public class BaseAPIState extends SoftAssertVerification {
     protected GetAccountListService getAccountListService;
     protected SaveAccountService saveAccountService;
 
-    protected S3Service s3Service;
+    /** Обёртка над общим S3-клиентом прогона (клиент закрывается в TestNGListener.onFinish) */
+    protected final S3Service s3Service = new S3Service();
 
     /**
      * Глобальная настройка RestAssured — один раз на сьют, до всех тестов (в т.ч. при parallel=tests).
@@ -60,12 +59,6 @@ public class BaseAPIState extends SoftAssertVerification {
         deactivateAccessorService = new DeactivateAccessorService();
         getAccountListService = new GetAccountListService();
         saveAccountService = new SaveAccountService();
-        s3Service = new S3Service();
-    }
-
-    @AfterMethod
-    public void tearDown() {
-        s3Service.cleanup();
     }
 
     protected void setAllureInfo(Object... info) {

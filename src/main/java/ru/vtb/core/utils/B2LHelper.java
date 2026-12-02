@@ -4,15 +4,18 @@ import ru.vtb.core.data.static_data.B2LMask;
 import ru.vtb.core.data.static_data.dto.TransactionDto;
 
 import java.io.File;
-import java.text.SimpleDateFormat;
 import java.util.*;
-import java.util.concurrent.ThreadLocalRandom;
 
 import static ru.vtb.core.common.EnvConstants.FILE_SEPARATOR;
 import static ru.vtb.core.common.EnvConstants.TEMP_FILES_FOLDER;
 import static ru.vtb.core.data.static_data.MapsKeysConstants.AMOUNT_FEE;
 
 public class B2LHelper {
+
+    /** Подкаталог TEMP_FILES_FOLDER для сгенерированных B2L-файлов */
+    public static final String B2L_FILES_FOLDER = "b2lFiles";
+
+    private static final B2LFileNameRegistry ISSUED_FILE_NAMES = new B2LFileNameRegistry();
 
     public static List<TransactionDto> getBase2LikeTransactionsFromFile(String path) {
         List<TransactionDto> transactions = new LinkedList<>();
@@ -38,8 +41,13 @@ public class B2LHelper {
         return generateBase2LikeFile(filename, List.of(transaction));
     }
 
+    /**
+     * @return файл с именем filename в своём каталоге на каждый вызов (tempFiles/b2lFiles/b2l-…/filename):
+     * параллельные тесты с одинаковым именем файла не перетирают друг друга
+     */
     public static File generateBase2LikeFile(String filename, List<TransactionDto> transactions) {
-        String path = TEMP_FILES_FOLDER + FILE_SEPARATOR + filename;
+        String path = FileHelper.createUniqueDirectory(TEMP_FILES_FOLDER + FILE_SEPARATOR + B2L_FILES_FOLDER, "b2l-")
+                .resolve(filename).toString();
         List<String> lines = new ArrayList<>();
         for (TransactionDto dto : transactions) {
             lines.addAll(dto.getAllInitializedLines());
@@ -56,15 +64,29 @@ public class B2LHelper {
         return transactions;
     }
 
+    /**
+     * Имя B2L-файла: маска + префикс (01–05, 21–25) + "." + случайный день года из [001, сегодня].
+     * В пределах прогона одно имя не выдаётся дважды ({@link B2LFileNameRegistry}): сервис игнорирует файл с уже
+     * загружавшимся именем. Нет свободных имён у маски — IllegalStateException.
+     *
+     * @param postfix явный хвост имени (вместо префикса и дня); такое имя тоже регистрируется, повтор — ошибка
+     */
     public static String generateBase2LikeFileName(B2LMask mask, String... postfix) {
-        List<Integer> ints = new ArrayList<>();
-        ints.add(ThreadLocalRandom.current().nextInt(1, 6));
-        ints.add(ThreadLocalRandom.current().nextInt(21, 26));
-        String buff = postfix.length > 0 ? postfix[0] : String.format("%02d", ints.get(ThreadLocalRandom.current().nextInt(ints.size())))
-                .concat(".")
-                .concat(CommonHelper.getNumericDayOfYearBeforeCurrentDate());
-        return mask.getName().concat(buff);
+        if (postfix.length > 0) {
+            String name = mask.getName().concat(postfix[0]);
+            ISSUED_FILE_NAMES.register(name);
+            return name;
+        }
+        int today = Dates.now().getDayOfYear();
+        int pickedDay = Integer.parseInt(CommonHelper.getNumericDayOfYearBeforeCurrentDate());
+        return ISSUED_FILE_NAMES.next(mask.getName(), pickedDay, today);
+    }
 
+    /**
+     * @return реестр имён, выданных в прогоне (сброс — только в офлайн-тестах)
+     */
+    public static B2LFileNameRegistry issuedFileNames() {
+        return ISSUED_FILE_NAMES;
     }
 
     public static String substringFileMask(String b2lFilename) {
@@ -145,7 +167,7 @@ public class B2LHelper {
     }
 
     public static String convertB2lFileNameToUfx(String b2l) {
-        String currentYear = new SimpleDateFormat("yyyy").format(new Date());
+        String currentYear = Dates.formatter("yyyy").format(Dates.now());
         return b2l
                 .replace("CORP_", "")
                 .replace("D_038", "238")
@@ -157,7 +179,7 @@ public class B2LHelper {
     }
 
     public static String convertB2lFileNameToJsonUfx(String b2l) {
-        String currentYear = new SimpleDateFormat("yyyy").format(new Date());
+        String currentYear = Dates.formatter("yyyy").format(Dates.now());
         return b2l.concat("_").concat(currentYear).concat(".json");
     }
 

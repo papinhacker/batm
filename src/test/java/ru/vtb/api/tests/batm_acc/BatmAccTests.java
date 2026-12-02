@@ -1,9 +1,11 @@
 package ru.vtb.api.tests.batm_acc;
 
+import java.time.ZonedDateTime;
+import ru.vtb.core.utils.Dates;
 import io.qameta.allure.TmsLink;
-import org.joda.time.DateTime;
 import org.testng.annotations.Ignore;
 import org.testng.annotations.Test;
+import ru.vtb.core.common.Groups;
 import ru.vtb.api.state.BaseAPIState;
 import ru.vtb.core.models.common.CommonModelHelper;
 import ru.vtb.core.models.kafka.batm_acc_in_batm_devices_acc.BatmAccInBatmDevicesAccRootMessage;
@@ -21,17 +23,17 @@ import ru.vtb.core.utils.CommonHelper;
 import ru.vtb.core.utils.DBHelper;
 import ru.vtb.core.utils.KafkaHelper;
 
-import java.text.SimpleDateFormat;
 import java.util.Map;
 import java.util.UUID;
 import ru.vtb.core.utils.kafka.Described;
 import java.time.Duration;
 
 import static ru.vtb.core.data.static_data.KafkaTopic.*;
+import static org.assertj.core.api.Assertions.assertThat;
 
 public class BatmAccTests extends BaseAPIState {
 
-    @Test(description = "Приём сообщения содержащего счета УС")
+    @Test(groups = {Groups.BATM_ACC}, description = "Приём сообщения содержащего счета УС")
     @TmsLink("BATM-330")
     public void testBATM330() {
         var msg = BatmAccInBatmDevicesAccMessageGenerator.generate();
@@ -44,7 +46,7 @@ public class BatmAccTests extends BaseAPIState {
         softAssertAll();
     }
 
-    @Test(description = "Отгрузка нового счёта потребителю")
+    @Test(groups = {Groups.BATM_ACC}, description = "Отгрузка нового счёта потребителю")
     @TmsLink("BATM-334")
     public void testBATM334() {
         var msg = BatmAccInBatmDevicesAccMessageGenerator.generate();
@@ -54,18 +56,14 @@ public class BatmAccTests extends BaseAPIState {
         var actual = KafkaHelper.await(BATM_ACC_OUT_BATM_TRANS_ACC, BatmAccOutBatmTransAccRootMessage.class,
                 Described.of("account=" + accountNumber, m -> accountNumber.equals(m.getAccount())),
                 Duration.ofSeconds(orcTimeout));
-        actual.setMessageId(null);
         var exp = BatmAccOutBatmTransAccRootMessageGenerator.convertFromBatmAccInBatmDevicesAccRootMessage(msg);
-        exp.setMessageId(null);
-        softAssertEquals(
-                actual,
-                exp,
-                "В топик 'batm_acc-out-batm_trans-acc' пришло сообщение с невереными данными");
+        softCheck("В топик 'batm_acc-out-batm_trans-acc' пришло сообщение с невереными данными",
+                () -> assertThat(actual).usingRecursiveComparison().ignoringFields("messageId").isEqualTo(exp));
 
         softAssertAll();
     }
 
-    @Test(description = "Получение статуса отгрузки заведённого счёта")
+    @Test(groups = {Groups.BATM_ACC}, description = "Получение статуса отгрузки заведённого счёта")
     @TmsLink("BATM-335")
     public void testBATM335() {
         var msg = BatmAccInBatmDevicesAccMessageGenerator.generate();
@@ -85,7 +83,7 @@ public class BatmAccTests extends BaseAPIState {
         softAssertAll();
     }
 
-    @Test(description = "Поиск счетов для оформления reversal-операций")
+    @Test(groups = {Groups.BATM_ACC}, description = "Поиск счетов для оформления reversal-операций")
     @TmsLink("BATM-336")
     public void testBATM336() {
         var msg = BatmSiorProductOutBatmAccNewRootMessageGenerator.generate();
@@ -93,8 +91,7 @@ public class BatmAccTests extends BaseAPIState {
 
         var msg2 = BatmAccInBatmTransReversalRootMessage.builder()
                 .messageId(CommonModelHelper.generateRandomMessageId())
-                .transDate(new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss")
-                        .format(new DateTime().plusMinutes(10).toDate()))
+                .transDate(reversalTransDate(Dates.now()))
                 .atmId(msg.getAtmId())
                 .currency("643")
                 .build();
@@ -116,7 +113,7 @@ public class BatmAccTests extends BaseAPIState {
     // Этот функционал временно выпилен из сервиса
     @Deprecated
     @Ignore
-    @Test(description = "Прием сообщения с измененными счетами УС")
+    @Test(groups = {Groups.BATM_ACC}, description = "Прием сообщения с измененными счетами УС")
     @TmsLink("BATM-397")
     public void testBATM397() {
         var msg = BatmAccInBatmDevicesAccMessageGenerator.generate();
@@ -132,7 +129,7 @@ public class BatmAccTests extends BaseAPIState {
         softAssertAll();
     }
 
-    @Test(description = "Поиск счетов для оформления reversal-операций из history_accounts")
+    @Test(groups = {Groups.BATM_ACC}, description = "Поиск счетов для оформления reversal-операций из history_accounts")
     @TmsLink("BATM-509")
     public void testBATM509() {
         var msg = BatmSiorProductOutBatmAccNewRootMessageGenerator.generate();
@@ -187,5 +184,12 @@ public class BatmAccTests extends BaseAPIState {
                 "Поле 'currency' имеет неверное значение в таблице active_accounts");
         softAssertEquals(databaseData.get("abs_base_branch"), msg.getAbsBaseBranch(),
                 "Поле 'abs_base_branch' имеет неверное значение в таблице active_accounts");
+    }
+
+    /**
+     * @return transDate сторно: сейчас + 10 минут, "yyyy-MM-dd'T'HH:mm:ss"
+     */
+    public static String reversalTransDate(ZonedDateTime now) {
+        return Dates.formatter("yyyy-MM-dd'T'HH:mm:ss").format(now.plusMinutes(10));
     }
 }

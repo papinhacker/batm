@@ -48,7 +48,7 @@ public class ZipUtils {
                     break;
                 }
             }
-        } catch (IOException | ArchiveException e) {
+        } catch (IOException e) { // в т.ч. ArchiveException (подкласс IOException с commons-compress 1.28)
             throw new RuntimeException("Unable to unarchive entry '%s' from archive '%s' to path '%s'%nReason is: %s"
                     .formatted(entryName, archivePath, destinationPath, e.getMessage()));
         }

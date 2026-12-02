@@ -1,21 +1,19 @@
 package ru.vtb.core.utils;
 
-import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.dataformat.xml.XmlMapper;
-import com.github.javafaker.Faker;
+import net.datafaker.Faker;
 import org.awaitility.Awaitility;
 import org.awaitility.core.ConditionTimeoutException;
-import org.joda.time.DateTime;
 import org.testng.Assert;
+import ru.vtb.core.common.JsonMappers;
 import ru.vtb.core.common.Log;
 
 import java.io.File;
 import java.io.IOException;
-import java.text.ParseException;
-import java.text.SimpleDateFormat;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeParseException;
 import java.util.*;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
@@ -23,7 +21,7 @@ import java.util.function.Supplier;
 
 public class CommonHelper {
 
-    public static final Faker rusFaker = new Faker(new Locale("ru", "RUS"));
+    public static final Faker rusFaker = new Faker(Locale.of("ru", "RU"));
     public static final Faker usFaker = new Faker(Locale.US);
 
     private CommonHelper() {
@@ -31,13 +29,14 @@ public class CommonHelper {
 
     // yyyy-MM-dd'T'HH:mm:ss.SSS
     public static String getCurrentDateInFormat(String pattern) {
-        return new SimpleDateFormat(pattern).format(new Date());
+        return Dates.formatter(pattern).format(Dates.now());
     }
 
     public static String parseDateFromPatternToAnotherPattern(String originalPattern, String newPattern, String date) {
         try {
-            return new SimpleDateFormat(newPattern).format(new SimpleDateFormat(originalPattern).parse(date));
-        } catch (ParseException e) {
+            LocalDateTime parsed = LocalDateTime.from(Dates.parser(originalPattern).parse(date));
+            return Dates.formatter(newPattern).format(parsed.atZone(Dates.clock().getZone()));
+        } catch (DateTimeParseException e) {
             throw new RuntimeException("Unable to parse date '%s' from pattern '%s' to pattern '%s'"
                     .formatted(date, originalPattern, newPattern), e);
         }
@@ -45,8 +44,7 @@ public class CommonHelper {
 
     public static String serializeToJsonStringIgnoringNullableFields(Object model) {
         try {
-            return new ObjectMapper().setSerializationInclusion(JsonInclude.Include.NON_NULL)
-                    .writerWithDefaultPrettyPrinter().writeValueAsString(model);
+            return JsonMappers.JSON_NON_NULL_PRETTY.writeValueAsString(model);
         } catch (JsonProcessingException e) {
             throw new RuntimeException("Не удалось сериализовать POJO в Json. Причина: " + e.getMessage());
         }
@@ -54,8 +52,7 @@ public class CommonHelper {
 
     public static String serializeToJsonString(Object model) {
         try {
-            return new ObjectMapper().setSerializationInclusion(JsonInclude.Include.ALWAYS)
-                    .writerWithDefaultPrettyPrinter().writeValueAsString(model);
+            return JsonMappers.JSON_PRETTY.writeValueAsString(model);
         } catch (JsonProcessingException e) {
             throw new RuntimeException("Не удалось сериализовать POJO в Json. Причина: " + e.getMessage());
         }
@@ -63,7 +60,7 @@ public class CommonHelper {
 
     public static <T> T deserializeXmlToObject(String xml, Class<T> clazz) {
         try {
-            return new XmlMapper().readValue(xml, clazz);
+            return JsonMappers.XML.readValue(xml, clazz);
         } catch (IOException e) {
             throw new RuntimeException("Unable to deserialize xml to object '%s'".formatted(clazz.getName()));
         }
@@ -71,7 +68,7 @@ public class CommonHelper {
 
     public static <T> T deserializeXmlToObject(File xml, Class<T> clazz) {
         try {
-            return new XmlMapper().readValue(xml, clazz);
+            return JsonMappers.XML.readValue(xml, clazz);
         } catch (IOException e) {
             throw new RuntimeException("Unable to deserialize xml to object '%s'".formatted(clazz.getName()));
         }
@@ -79,7 +76,7 @@ public class CommonHelper {
 
     public static <T> T deserializeJsonToObject(String json, Class<T> clazz) {
         try {
-            return new ObjectMapper().readValue(json, clazz);
+            return JsonMappers.JSON.readValue(json, clazz);
         } catch (IOException e) {
             Log.error("Bad json:%n%s".formatted(json));
             throw new RuntimeException("Unable to deserialize json to object '%s'. Reason is: %s".formatted(clazz.getName(), e.getMessage()), e);
@@ -88,7 +85,7 @@ public class CommonHelper {
 
     public static <T> T deserializeJsonToObject(File json, Class<T> clazz) {
         try {
-            return new ObjectMapper().readValue(json, clazz);
+            return JsonMappers.JSON.readValue(json, clazz);
         } catch (IOException e) {
             Log.error("Bad json:%n%s".formatted(json));
             throw new RuntimeException("Unable to deserialize json to object '%s'. Reason is: %s".formatted(clazz.getName(), e.getMessage()), e);
@@ -97,8 +94,8 @@ public class CommonHelper {
 
     public static String convertJsonToXml(String json) {
         try {
-            JsonNode jsonNode = new ObjectMapper().readTree(json);
-            return new XmlMapper().writeValueAsString(jsonNode)
+            JsonNode jsonNode = JsonMappers.JSON.readTree(json);
+            return JsonMappers.XML.writeValueAsString(jsonNode)
                     .replace("<ObjectNode>", "<?xml version=\"1.0\" encoding=\"UTF-8\"?>")
                     .replace("</ObjectNode>", "");
         } catch (IOException e) {
@@ -111,10 +108,9 @@ public class CommonHelper {
      * (1 января — всегда "001")
      */
     public static String getNumericDayOfYearBeforeCurrentDate() {
-        DateTime dateTime = new DateTime();
+        LocalDate today = LocalDate.now(Dates.clock());
         return String.format("%03d",
-                Integer.parseInt(dateTime.minusDays(ThreadLocalRandom.current().nextInt(0, dateTime.getDayOfYear()))
-                        .dayOfYear().getAsString()));
+                today.minusDays(ThreadLocalRandom.current().nextInt(0, today.getDayOfYear())).getDayOfYear());
     }
 
     public static void sleep(long millis) {
@@ -145,19 +141,11 @@ public class CommonHelper {
         return supplier.get();
     }
 
-    public static void checkTableIsEmpty(Supplier<?> supplier) {
-        boolean passed = false;
-        try {
-            var res = supplier.get();
-            if (res instanceof List) {
-                passed = ((List<?>) res).isEmpty();
-            } else if (res instanceof Map) {
-                passed = ((Map<?, ?>) res).isEmpty();
-            }
-        } catch (IndexOutOfBoundsException ignored) {
-            passed = true;
-        }
-        if (!passed)
+    /**
+     * @param rows строки результата запроса (список целиком, а не первая строка)
+     */
+    public static void checkTableIsEmpty(List<?> rows) {
+        if (!rows.isEmpty())
             Assert.fail("Таблица, полученная при последнем запросе должна быть пуста");
     }
 

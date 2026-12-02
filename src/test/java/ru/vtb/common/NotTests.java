@@ -1,7 +1,7 @@
 package ru.vtb.common;
 
+import ru.vtb.core.utils.Dates;
 import io.qameta.allure.TmsLink;
-import org.joda.time.DateTime;
 import org.simplejavamail.api.email.Email;
 import org.simplejavamail.api.mailer.Mailer;
 import org.simplejavamail.api.mailer.config.TransportStrategy;
@@ -17,6 +17,7 @@ import ru.vtb.core.data.static_data.dto.TransactionDto;
 import ru.vtb.core.models.kafka.batm_clearing_out_batm_trans_data.BatmClearingOutBatmTransAgrDataRootMessage;
 import ru.vtb.core.models.kafka.batm_clearing_out_batm_trans_data.TransactionsItem;
 import ru.vtb.core.utils.*;
+import ru.vtb.core.utils.sql.Database;
 import ru.vtb.core.utils.sql.SQLHelper;
 
 import java.io.File;
@@ -72,70 +73,70 @@ public class NotTests extends BaseAPIState {
 
         s3Service.putObject(IF_BATM_WAY_IN, BATM_OUTPUT, f1);
         var t1 = KafkaHelper.await(BATM_CLEARING_OUT_BATM_TRANS_AGR_DATA, BatmClearingOutBatmTransAgrDataRootMessage.class,
-                KafkaConditions.clearingWithAnyRrn(KafkaConditions.rrnsOfUfx(n1)), Duration.ofSeconds(long_timeout)).getTransactions();
+                KafkaConditions.clearingWithAnyRrn(KafkaConditions.rrnsOfUfx(f1)), Duration.ofSeconds(long_timeout)).getTransactions();
         Log.debug("t1 - " + t1.size());
         bodies.addAll(t1);
-        var myJson1 = CommonHelper.deserializeJsonToObject(UfxHelper.generateJsonUfxFileFromBase2Like(n1), BatmClearingOutBatmTransAgrDataRootMessage.class);
+        var myJson1 = CommonHelper.deserializeJsonToObject(UfxHelper.generateJsonUfxFileFromBase2Like(f1), BatmClearingOutBatmTransAgrDataRootMessage.class);
         for (var t : myJson1.getTransactions()) {
             expectedRRNs.add(t.getRrn());
         }
 
         s3Service.putObject(IF_BATM_WAY_IN, BATM_OUTPUT, f2);
         var t2 = KafkaHelper.await(BATM_CLEARING_OUT_BATM_TRANS_AGR_DATA, BatmClearingOutBatmTransAgrDataRootMessage.class,
-                KafkaConditions.clearingWithAnyRrn(KafkaConditions.rrnsOfUfx(n2)), Duration.ofSeconds(long_timeout)).getTransactions();
+                KafkaConditions.clearingWithAnyRrn(KafkaConditions.rrnsOfUfx(f2)), Duration.ofSeconds(long_timeout)).getTransactions();
         Log.debug("t2 - " + t2.size());
         bodies.addAll(t2);
-        var myJson2 = CommonHelper.deserializeJsonToObject(UfxHelper.generateJsonUfxFileFromBase2Like(n2), BatmClearingOutBatmTransAgrDataRootMessage.class);
+        var myJson2 = CommonHelper.deserializeJsonToObject(UfxHelper.generateJsonUfxFileFromBase2Like(f2), BatmClearingOutBatmTransAgrDataRootMessage.class);
         for (var t : myJson1.getTransactions()) {
             expectedRRNs.add(t.getRrn());
         }
 
         s3Service.putObject(IF_BATM_WAY_IN, BATM_OUTPUT, f3);
         var t3 = KafkaHelper.await(BATM_CLEARING_OUT_BATM_TRANS_AGR_DATA, BatmClearingOutBatmTransAgrDataRootMessage.class,
-                KafkaConditions.clearingWithAnyRrn(KafkaConditions.rrnsOfUfx(n3)), Duration.ofSeconds(long_timeout)).getTransactions();
+                KafkaConditions.clearingWithAnyRrn(KafkaConditions.rrnsOfUfx(f3)), Duration.ofSeconds(long_timeout)).getTransactions();
         Log.debug("t3 - " + t3.size());
         bodies.addAll(t3);
-        var myJson3 = CommonHelper.deserializeJsonToObject(UfxHelper.generateJsonUfxFileFromBase2Like(n3), BatmClearingOutBatmTransAgrDataRootMessage.class);
+        var myJson3 = CommonHelper.deserializeJsonToObject(UfxHelper.generateJsonUfxFileFromBase2Like(f3), BatmClearingOutBatmTransAgrDataRootMessage.class);
         for (var t : myJson1.getTransactions()) {
             expectedRRNs.add(t.getRrn());
         }
 
         s3Service.putObject(IF_BATM_WAY_IN, BATM_OUTPUT, f4);
         var t4 = KafkaHelper.await(BATM_CLEARING_OUT_BATM_TRANS_AGR_DATA, BatmClearingOutBatmTransAgrDataRootMessage.class,
-                KafkaConditions.clearingWithAnyRrn(KafkaConditions.rrnsOfUfx(n4)), Duration.ofSeconds(long_timeout)).getTransactions();
+                KafkaConditions.clearingWithAnyRrn(KafkaConditions.rrnsOfUfx(f4)), Duration.ofSeconds(long_timeout)).getTransactions();
         Log.debug("t4 - " + t4.size());
         bodies.addAll(t4);
-        var myJson4 = CommonHelper.deserializeJsonToObject(UfxHelper.generateJsonUfxFileFromBase2Like(n4), BatmClearingOutBatmTransAgrDataRootMessage.class);
+        var myJson4 = CommonHelper.deserializeJsonToObject(UfxHelper.generateJsonUfxFileFromBase2Like(f4), BatmClearingOutBatmTransAgrDataRootMessage.class);
         for (var t : myJson4.getTransactions()) {
             expectedRRNs.add(t.getRrn());
         }
 
         s3Service.putObject(IF_BATM_WAY_IN, BATM_OUTPUT, f5);
         var t5 = KafkaHelper.await(BATM_CLEARING_OUT_BATM_TRANS_AGR_DATA, BatmClearingOutBatmTransAgrDataRootMessage.class,
-                KafkaConditions.clearingWithAnyRrn(KafkaConditions.rrnsOfUfx(n5)), Duration.ofSeconds(long_timeout)).getTransactions();
+                KafkaConditions.clearingWithAnyRrn(KafkaConditions.rrnsOfUfx(f5)), Duration.ofSeconds(long_timeout)).getTransactions();
         Log.debug("t5 - " + t5.size());
         bodies.addAll(t5);
-        var myJson5 = CommonHelper.deserializeJsonToObject(UfxHelper.generateJsonUfxFileFromBase2Like(n5), BatmClearingOutBatmTransAgrDataRootMessage.class);
+        var myJson5 = CommonHelper.deserializeJsonToObject(UfxHelper.generateJsonUfxFileFromBase2Like(f5), BatmClearingOutBatmTransAgrDataRootMessage.class);
         for (var t : myJson5.getTransactions()) {
             expectedRRNs.add(t.getRrn());
         }
 
         s3Service.putObject(IF_BATM_WAY_IN, BATM_OUTPUT, f6);
         var t6 = KafkaHelper.await(BATM_CLEARING_OUT_BATM_TRANS_AGR_DATA, BatmClearingOutBatmTransAgrDataRootMessage.class,
-                KafkaConditions.clearingWithAnyRrn(KafkaConditions.rrnsOfUfx(n6)), Duration.ofSeconds(long_timeout)).getTransactions();
+                KafkaConditions.clearingWithAnyRrn(KafkaConditions.rrnsOfUfx(f6)), Duration.ofSeconds(long_timeout)).getTransactions();
         Log.debug("t6 - " + t6.size());
         bodies.addAll(t6);
-        var myJson6 = CommonHelper.deserializeJsonToObject(UfxHelper.generateJsonUfxFileFromBase2Like(n6), BatmClearingOutBatmTransAgrDataRootMessage.class);
+        var myJson6 = CommonHelper.deserializeJsonToObject(UfxHelper.generateJsonUfxFileFromBase2Like(f6), BatmClearingOutBatmTransAgrDataRootMessage.class);
         for (var t : myJson6.getTransactions()) {
             expectedRRNs.add(t.getRrn());
         }
 
         s3Service.putObject(IF_BATM_WAY_IN, BATM_OUTPUT, f7);
         var t7 = KafkaHelper.await(BATM_CLEARING_OUT_BATM_TRANS_AGR_DATA, BatmClearingOutBatmTransAgrDataRootMessage.class,
-                KafkaConditions.clearingWithAnyRrn(KafkaConditions.rrnsOfUfx(n7)), Duration.ofSeconds(long_timeout)).getTransactions();
+                KafkaConditions.clearingWithAnyRrn(KafkaConditions.rrnsOfUfx(f7)), Duration.ofSeconds(long_timeout)).getTransactions();
         Log.debug("t7 - " + t7.size());
         bodies.addAll(t7);
-        var myJson7 = CommonHelper.deserializeJsonToObject(UfxHelper.generateJsonUfxFileFromBase2Like(n7), BatmClearingOutBatmTransAgrDataRootMessage.class);
+        var myJson7 = CommonHelper.deserializeJsonToObject(UfxHelper.generateJsonUfxFileFromBase2Like(f7), BatmClearingOutBatmTransAgrDataRootMessage.class);
         for (var t : myJson7.getTransactions()) {
             expectedRRNs.add(t.getRrn());
         }
@@ -161,7 +162,7 @@ public class NotTests extends BaseAPIState {
         Log.info("There is mail");
         String text = "Debug mail in %s".formatted(CommonHelper.getCurrentDateInFormat("(z) yyyy-MM-dd'T'HH.mm.ss:SSS"));
         Mailer mailer = MailerBuilder
-                .withSMTPServer(SMTP_HOST, 587, SMTP_LOGIN, SMTP_PASSWORD)
+                .withSMTPServer(SMTP_HOST, 587, SMTP_LOGIN, getEncryptedProperty("smtp.password"))
                 .withTransportStrategy(TransportStrategy.SMTP_TLS)
                 .withDebugLogging(true)
                 .buildMailer();
@@ -179,7 +180,7 @@ public class NotTests extends BaseAPIState {
     public void generateDataForUAT() {
         String maskPostfix = "01"
                 .concat(".")
-                .concat(String.format("%03d", Integer.parseInt(new DateTime().dayOfYear().getAsString())));
+                .concat(String.format("%03d", Dates.now().getDayOfYear()));
 
         List<String[]> migratedCorp = new ArrayList<>();
         List<String[]> notMigratedCorp = new ArrayList<>();
@@ -446,7 +447,7 @@ public class NotTests extends BaseAPIState {
                 and currency_code = '643'
                 and trans_type = '%s'
                 """;
-        return new SQLHelper("batm_transactions_agr").getFirstFieldFromDB(query.formatted(mask, transType));
+        return new SQLHelper(Database.BATM_TRANSACTIONS_AGR).queryFirstField(query.formatted(mask, transType));
     }
 
     private static String getNotCorpNzrAccNum(String mask, String transType, String atmId) {
@@ -458,7 +459,7 @@ public class NotTests extends BaseAPIState {
                 and a.trans_type = '%s'
                 and da.atm_id = '%s'
                 """;
-        return new SQLHelper("batm_transactions_agr").getFirstFieldFromDB(query.formatted(mask, transType, atmId));
+        return new SQLHelper(Database.BATM_TRANSACTIONS_AGR).queryFirstField(query.formatted(mask, transType, atmId));
     }
 
     private static String getTerminalAccNum(String atmId) {
@@ -466,7 +467,7 @@ public class NotTests extends BaseAPIState {
                 select account_number  from devices_acc da where currency_code = '643'
                 and atm_id = '%s'
                 """;
-        return new SQLHelper("batm_transactions_agr").getFirstFieldFromDB(query.formatted(atmId));
+        return new SQLHelper(Database.BATM_TRANSACTIONS_AGR).queryFirstField(query.formatted(atmId));
     }
 
     private static Map<String, Object> getBranches(String atmId) {
@@ -475,6 +476,6 @@ public class NotTests extends BaseAPIState {
                 inner join branch_map bm on da.base_branch =bm.branch_5
                 where da.atm_id='%s' and da.currency_code ='643'
                 """;
-        return new SQLHelper("batm_transactions_agr").getRowLinesFromDB(query.formatted(atmId)).get(0);
+        return new SQLHelper(Database.BATM_TRANSACTIONS_AGR).query(query.formatted(atmId)).get(0);
     }
 }

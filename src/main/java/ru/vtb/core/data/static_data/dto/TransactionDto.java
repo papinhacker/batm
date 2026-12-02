@@ -1,14 +1,14 @@
 package ru.vtb.core.data.static_data.dto;
 
+import ru.vtb.core.utils.Dates;
+import java.time.ZonedDateTime;
 import lombok.Data;
 import org.apache.commons.lang3.RandomStringUtils;
 import org.apache.commons.lang3.StringUtils;
-import org.joda.time.DateTime;
 import ru.vtb.core.data.static_data.Bin;
 import ru.vtb.core.utils.CommonHelper;
 import ru.vtb.core.utils.DBHelper;
 
-import java.text.SimpleDateFormat;
 import java.util.*;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.regex.Matcher;
@@ -25,7 +25,6 @@ public class TransactionDto {
     public static final List<String> FL_TO_JSON_M_T_TERMINALS = DBHelper.Clearing.getFlToJsonDevicesIds(true);
     public static final List<String> FL_TO_JSON_M_F_TERMINALS = DBHelper.Clearing.getFlToJsonDevicesIds(false);
 
-    private static final String CURRENT_BANK_DATE = DBHelper.TransAgrSrv.getCurrentBankDate();
 
     private String zeroLine = null;
     private String firstLine = null;
@@ -531,9 +530,11 @@ public class TransactionDto {
 
     public TransactionDto generateRandomData() {
         boolean isPBC = isPurchaseByCash();
-        Date currDate = new Date();
-        setTransactionDate(CommonHelper.parseDateFromPatternToAnotherPattern("yyyy-MM-dd", "yyyyMMdd", CURRENT_BANK_DATE));
-        setTransactionTime(new SimpleDateFormat("HHmmss").format(currDate));
+        ZonedDateTime currDate = Dates.now();
+        setTransactionDate(CommonHelper.parseDateFromPatternToAnotherPattern("yyyy-MM-dd", "yyyyMMdd",
+                // опердень читается при генерации, а не при загрузке класса
+                DBHelper.TransAgrSrv.getCurrentBankDate()));
+        setTransactionTime(Dates.formatter("HHmmss").format(currDate));
         setAcquirerReferenceNumber(RandomStringUtils.insecure().nextNumeric(23));
         setAuthorizationCode(RandomStringUtils.insecure().nextNumeric(6));
         setRetrievalReferenceNumber(RandomStringUtils.insecure().nextNumeric(12));
@@ -547,8 +548,7 @@ public class TransactionDto {
         setCardAcceptorID(RandomStringUtils.insecure().nextAlphanumeric(15).toUpperCase());
         setTerminalID(getRandomFromList(FL_TO_JSON_M_T_TERMINALS)); // real length - 8
         setAccountNumber(isPBC ? "0000000000000000000" : Bin.genRandAccNumWithOnlyVtbBin());
-        setCardExpirationDate(new SimpleDateFormat("yyMM").format(
-                new DateTime().plusMonths(ThreadLocalRandom.current().nextInt(1, 99)).toDate()));
+        setCardExpirationDate(TransactionDates.cardExpirationDate(Dates.now(), ThreadLocalRandom.current().nextInt(1, 99)));
         setDestinationChannel("q");
         setDestinationCurrencyCode("643");
         setDestinationAmount(RandomStringUtils.insecure().nextNumeric(8)); // real length - 12
@@ -573,9 +573,9 @@ public class TransactionDto {
         if (!getTC().equals("06")) {
             throw new RuntimeException("Самоинкассация возможна только в транзакции Cash-in");
         }
-        Date currDate = new Date();
-        setTransactionDate(new SimpleDateFormat("yyyyMMdd").format(currDate));
-        setTransactionTime(new SimpleDateFormat("HHmmss").format(currDate));
+        ZonedDateTime currDate = Dates.now();
+        setTransactionDate(Dates.formatter("yyyyMMdd").format(currDate));
+        setTransactionTime(Dates.formatter("HHmmss").format(currDate));
         setDestinationAmount(RandomStringUtils.insecure().nextNumeric(8));
         setAccountNumber("0000000000000000");
         setCardExpirationDate("0000");

@@ -8,6 +8,8 @@ import ru.vtb.core.utils.kafka.KafkaClusterConfig;
 import java.io.FileReader;
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 
@@ -30,8 +32,8 @@ public class KafkaClusterConfigTest {
             }
 
             @Override
-            public String decrypt(String value) {
-                return "dec(" + value + ")";
+            public String secret(String key, String rawValue) {
+                return rawValue == null ? null : "dec(" + rawValue + ")";
             }
         };
     }
@@ -159,8 +161,8 @@ public class KafkaClusterConfigTest {
             }
 
             @Override
-            public String decrypt(String value) {
-                return value;
+            public String secret(String key, String rawValue) {
+                return rawValue;
             }
         };
         KafkaClusterConfig batm = resolve("batm", fileSource, RESOURCES, "test");
@@ -171,5 +173,33 @@ public class KafkaClusterConfigTest {
             assertNull(properties.getProperty(legacyKey), "в test.properties остался старый ключ " + legacyKey);
         }
         assertFalse(resolve("uasp", fileSource, RESOURCES, "test").isEnabled(), "UASP на ift пока не настроен");
+    }
+
+    @Test(groups = {"selftest"}, description = "Пароли SSL запрашиваются как секреты по ключу: свой ключ кластера, иначе kafka.batm.*")
+    public void passwordsAreRequestedByCanonicalKey() {
+        List<String> requested = new ArrayList<>();
+        Map<String, String> values = Map.of(
+                "kafka.uasp.bootstrap.servers", "uasp:9093",
+                "kafka.uasp.ssl.truststore.password", "enc-uasp",
+                "ssl.keystore.password", "enc-legacy");
+        Source recording = new Source() {
+            @Override
+            public String get(String key) {
+                return values.get(key);
+            }
+
+            @Override
+            public String secret(String key, String rawValue) {
+                requested.add(key + "=" + rawValue);
+                return rawValue == null ? null : "dec(" + rawValue + ")";
+            }
+        };
+        KafkaClusterConfig uasp = resolve("uasp", recording, RESOURCES, "test");
+        assertEquals(uasp.getSsl().get(TRUSTSTORE_PASSWORD), "dec(enc-uasp)");
+        assertEquals(uasp.getSsl().get(KEYSTORE_PASSWORD), "dec(enc-legacy)");
+        assertEquals(requested, List.of(
+                "kafka.uasp.ssl.truststore.password=enc-uasp",
+                "kafka.uasp.ssl.keystore.password=null",
+                "kafka.batm.ssl.keystore.password=enc-legacy"));
     }
 }

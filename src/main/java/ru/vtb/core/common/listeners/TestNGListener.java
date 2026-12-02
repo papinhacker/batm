@@ -6,7 +6,8 @@ import org.testng.annotations.ITestAnnotation;
 import org.testng.xml.XmlSuite;
 import ru.vtb.core.common.Log;
 import ru.vtb.core.common.RetryAnalyzer;
-import ru.vtb.core.utils.kafka.KafkaRuntimeRegistry;
+import ru.vtb.core.common.test_runners.RunLifecycle;
+import ru.vtb.core.common.test_runners.TestSelection;
 
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
@@ -45,19 +46,25 @@ public class TestNGListener implements ITestListener, ISuiteListener, IInvokedMe
         System.setProperty("suitename", suiteName);
         XmlSuite xmlSuite = suite.getXmlSuite();
         xmlSuite.setName(suiteName);
-        if (threadCount > 1 && !suiteName.toLowerCase().contains("singleThread".toLowerCase())) {
+        boolean generated = Boolean.parseBoolean(xmlSuite.getParameter(TestSelection.GENERATED_PARAMETER));
+        // сьюты TestsRunner (-Dservices/-Dtests/-DdepLog) уже собраны с нужным parallel; переопределение — только для XML
+        if (!generated && threadCount > 1 && !suiteName.toLowerCase().contains("singleThread".toLowerCase())) {
             xmlSuite.setParallel(XmlSuite.ParallelMode.TESTS);
             xmlSuite.setThreadCount(threadCount);
             xmlSuite.setPreserveOrder(true);
         }
         Log.info("Тесты будут запущенны в '%s' поток(а/ов)".formatted(String.valueOf(xmlSuite.getThreadCount())));
-        // Чтение Kafka с конца топиков; ошибка старта любого настроенного кластера роняет весь прогон
-        KafkaRuntimeRegistry.start();
+        // через TestsRunner ресурсы (Kafka) стартуют один раз на весь запуск — RunLifecycle
+        if (!RunLifecycle.isManaged()) {
+            RunLifecycle.startResources();
+        }
     }
 
     @Override
     public void onFinish(ISuite suite) {
-        KafkaRuntimeRegistry.stop();
+        if (!RunLifecycle.isManaged()) {
+            RunLifecycle.closeResources();
+        }
     }
 
     @Override
@@ -70,6 +77,9 @@ public class TestNGListener implements ITestListener, ISuiteListener, IInvokedMe
 
     @Override
     public void transform(ITestAnnotation annotation, Class testClass, Constructor testConstructor, Method testMethod) {
-        annotation.setRetryAnalyzer(RetryAnalyzer.class);
+        // тесты serial меняют общее состояние стенда: повтор после падения не применяется
+        if (!RetryAnalyzer.isSerial(annotation.getGroups())) {
+            annotation.setRetryAnalyzer(RetryAnalyzer.class);
+        }
     }
 }

@@ -12,8 +12,11 @@
     <description>Проект автоматизации тестирования группы 'Програмный комплекс УС и АДМ'</description>
 
     <properties>
-        <maven.compiler.source>17</maven.compiler.source>
-        <maven.compiler.target>17</maven.compiler.target>
+        <maven.compiler.release>21</maven.compiler.release>
+        <maven-compiler-plugin.version>3.16.0</maven-compiler-plugin.version>
+        <maven-surefire-plugin.version>3.6.1</maven-surefire-plugin.version>
+        <!-- префикс реестра образов для Testcontainers в selftest: -Dselftest.registry=registry.example.com -->
+        <selftest.registry/>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <!--Testing stack-->
         <testng.version>7.4.0</testng.version>
@@ -25,7 +28,10 @@
         <restassured.version>6.0.0</restassured.version>
         <lombok.version>1.18.46</lombok.version>
         <postgresql.version>42.7.11</postgresql.version>
-        <javafacker.vesrion>1.0.2</javafacker.vesrion>
+        <datafaker.version>3.0.0</datafaker.version>
+        <jackson-annotations.version>2.22</jackson-annotations.version>
+        <commons-io.version>2.20.0</commons-io.version>
+        <jetbrains-runtime-annotations.version>1.0.1</jetbrains-runtime-annotations.version>
         <awssdk.version>2.46.15</awssdk.version>
         <kafka.version>4.3.0</kafka.version>
         <awaitility.version>4.3.0</awaitility.version>
@@ -33,6 +39,10 @@
         <opencsv.version>5.12.0</opencsv.version>
         <simple-java-mail.version>8.6.2</simple-java-mail.version>
         <testcontainers.version>2.0.5</testcontainers.version>
+        <hikaricp.version>7.0.2</hikaricp.version>
+        <h2.version>2.3.232</h2.version>
+        <assertj.version>3.27.7</assertj.version>
+        <json-unit.version>3.5.0</json-unit.version>
     </properties>
 
     <dependencies>
@@ -51,6 +61,7 @@
             <groupId>io.qameta.allure</groupId>
             <artifactId>allure-rest-assured</artifactId>
             <version>${allure.version}</version>
+            <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>org.apache.commons</groupId>
@@ -60,7 +71,7 @@
         <dependency>
             <groupId>org.apache.commons</groupId>
             <artifactId>commons-compress</artifactId>
-            <version>1.26.1</version>
+            <version>${apache.commons-compress.version}</version>
         </dependency>
         <dependency>
             <groupId>com.fasterxml.jackson.core</groupId>
@@ -76,30 +87,36 @@
             <groupId>io.rest-assured</groupId>
             <artifactId>rest-assured</artifactId>
             <version>${restassured.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>io.rest-assured</groupId>
-            <artifactId>json-schema-validator</artifactId>
-            <version>${restassured.version}</version>
+            <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>org.projectlombok</groupId>
             <artifactId>lombok</artifactId>
             <version>${lombok.version}</version>
+            <!-- только при компиляции (annotation processor, см. maven-compiler-plugin) -->
+            <scope>provided</scope>
         </dependency>
         <dependency>
             <groupId>org.postgresql</groupId>
             <artifactId>postgresql</artifactId>
             <version>${postgresql.version}</version>
+            <!-- JDBC-драйвер: в коде не импортируется, нужен при выполнении (и selftest-ам) -->
+            <scope>runtime</scope>
         </dependency>
         <dependency>
-            <groupId>com.github.javafaker</groupId>
-            <artifactId>javafaker</artifactId>
-            <version>${javafacker.vesrion}</version>
+            <groupId>net.datafaker</groupId>
+            <artifactId>datafaker</artifactId>
+            <version>${datafaker.version}</version>
         </dependency>
         <dependency>
             <groupId>software.amazon.awssdk</groupId>
             <artifactId>s3</artifactId>
+            <version>${awssdk.version}</version>
+        </dependency>
+        <dependency>
+            <!-- синхронный HTTP-клиент S3 (раньше приходил транзитивно в runtime и выбирался неявно) -->
+            <groupId>software.amazon.awssdk</groupId>
+            <artifactId>apache5-client</artifactId>
             <version>${awssdk.version}</version>
         </dependency>
         <dependency>
@@ -116,16 +133,128 @@
             <groupId>com.networknt</groupId>
             <artifactId>json-schema-validator</artifactId>
             <version>${json-schema-validator.version}</version>
+            <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>com.opencsv</groupId>
             <artifactId>opencsv</artifactId>
             <version>${opencsv.version}</version>
         </dependency>
+        <!-- Явно объявленные библиотеки, классы которых импортируются (раньше приходили транзитивно) -->
+        <dependency>
+            <groupId>com.fasterxml.jackson.core</groupId>
+            <artifactId>jackson-core</artifactId>
+            <version>${jackson.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.fasterxml.jackson.core</groupId>
+            <artifactId>jackson-annotations</artifactId>
+            <version>${jackson-annotations.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>software.amazon.awssdk</groupId>
+            <artifactId>sdk-core</artifactId>
+            <version>${awssdk.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>software.amazon.awssdk</groupId>
+            <artifactId>aws-core</artifactId>
+            <version>${awssdk.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>software.amazon.awssdk</groupId>
+            <artifactId>auth</artifactId>
+            <version>${awssdk.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>software.amazon.awssdk</groupId>
+            <artifactId>regions</artifactId>
+            <version>${awssdk.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>software.amazon.awssdk</groupId>
+            <artifactId>http-client-spi</artifactId>
+            <version>${awssdk.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>software.amazon.awssdk</groupId>
+            <artifactId>utils</artifactId>
+            <version>${awssdk.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>commons-io</groupId>
+            <artifactId>commons-io</artifactId>
+            <version>${commons-io.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>io.qameta.allure</groupId>
+            <artifactId>allure-java-commons</artifactId>
+            <version>${allure.version}</version>
+        </dependency>
+        <dependency>
+            <!-- org.jetbrains.annotations.NotNull в моделях Kafka -->
+            <groupId>com.github.bbottema</groupId>
+            <artifactId>jetbrains-runtime-annotations</artifactId>
+            <version>${jetbrains-runtime-annotations.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>io.rest-assured</groupId>
+            <artifactId>json-path</artifactId>
+            <version>${restassured.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.simplejavamail</groupId>
+            <artifactId>core-module</artifactId>
+            <version>${simple-java-mail.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.zaxxer</groupId>
+            <artifactId>HikariCP</artifactId>
+            <version>${hikaricp.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.assertj</groupId>
+            <artifactId>assertj-core</artifactId>
+            <version>${assertj.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>net.javacrumbs.json-unit</groupId>
+            <artifactId>json-unit-assertj</artifactId>
+            <version>${json-unit.version}</version>
+            <scope>test</scope>
+        </dependency>
         <dependency>
             <groupId>org.simplejavamail</groupId>
             <artifactId>simple-java-mail</artifactId>
             <version>${simple-java-mail.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <!-- Офлайн-тесты фреймворка (ru.vtb.selftest): Testcontainers и H2; в fat-jar не попадают (assembly.xml) -->
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers</artifactId>
+            <version>${testcontainers.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.h2database</groupId>
+            <artifactId>h2</artifactId>
+            <version>${h2.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-kafka</artifactId>
+            <version>${testcontainers.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-postgresql</artifactId>
+            <version>${testcontainers.version}</version>
+            <scope>test</scope>
         </dependency>
     </dependencies>
 
@@ -189,73 +318,59 @@
                 <version>${allure-maven.version}</version>
             </plugin>
             <plugin>
+                <!-- mvn dependency:analyze: библиотеки, нужные только во время выполнения (классы не импортируются) -->
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-dependency-plugin</artifactId>
+                <configuration>
+                    <usedDependencies>
+                        <!-- слушатель TestNG, подключается через ServiceLoader -->
+                        <usedDependency>io.qameta.allure:allure-testng</usedDependency>
+                    </usedDependencies>
+                </configuration>
+            </plugin>
+            <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>
+                <version>${maven-compiler-plugin.version}</version>
                 <configuration>
-                    <source>16</source>
-                    <target>16</target>
-                    <!-- Офлайн-тесты фреймворка компилируются только в профиле selftest:
-                         обычная сборка и fat-jar остаются прежними -->
-                    <testExcludes>
-                        <testExclude>ru/vtb/selftest/**</testExclude>
-                    </testExcludes>
+                    <release>21</release>
+                    <annotationProcessorPaths>
+                        <path>
+                            <groupId>org.projectlombok</groupId>
+                            <artifactId>lombok</artifactId>
+                            <version>${lombok.version}</version>
+                        </path>
+                    </annotationProcessorPaths>
+                </configuration>
+            </plugin>
+            <plugin>
+                <!-- mvn test запускает только офлайн-тесты фреймворка (ru.vtb.selftest): без стенда и без
+                     TestNGListener; тесты со стенда — только через TestsRunner (fat-jar).
+                     Тесты, которым нужен Docker, пропускаются (SkipException), если Docker недоступен. -->
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <version>${maven-surefire-plugin.version}</version>
+                <configuration>
+                    <includes>
+                        <include>ru/vtb/selftest/**/*Test.java</include>
+                    </includes>
+                    <systemPropertyVariables>
+                        <cenv>test</cenv>
+                        <selftest.registry>${selftest.registry}</selftest.registry>
+                    </systemPropertyVariables>
+                    <environmentVariables>
+                        <TESTCONTAINERS_IMAGE_SUBSTITUTOR>ru.vtb.selftest.support.RegistryImageNameSubstitutor</TESTCONTAINERS_IMAGE_SUBSTITUTOR>
+                    </environmentVariables>
                 </configuration>
             </plugin>
         </plugins>
     </build>
 
     <profiles>
-        <!-- Офлайн-тесты фреймворка: mvn -q test -Pselftest
-             Запускаются только тесты из ru.vtb.selftest, без TestNGListener и без обращений к стенду.
-             Тесты, которым нужен Docker, пропускаются (SkipException), если Docker недоступен.
-             Префикс реестра образов: -Dselftest.registry=registry.example.com (по умолчанию Docker Hub). -->
         <profile>
+            <!-- Пустой: оставлен для совместимости со старыми командами "mvn test -Pselftest" —
+                 selftest теперь запускается обычным "mvn test" -->
             <id>selftest</id>
-            <properties>
-                <selftest.registry/>
-            </properties>
-            <dependencies>
-                <dependency>
-                    <groupId>org.testcontainers</groupId>
-                    <artifactId>testcontainers</artifactId>
-                    <version>${testcontainers.version}</version>
-                    <scope>test</scope>
-                </dependency>
-                <dependency>
-                    <groupId>org.testcontainers</groupId>
-                    <artifactId>testcontainers-kafka</artifactId>
-                    <version>${testcontainers.version}</version>
-                    <scope>test</scope>
-                </dependency>
-            </dependencies>
-            <build>
-                <plugins>
-                    <plugin>
-                        <groupId>org.apache.maven.plugins</groupId>
-                        <artifactId>maven-compiler-plugin</artifactId>
-                        <configuration>
-                            <testExcludes combine.self="override"/>
-                        </configuration>
-                    </plugin>
-                    <plugin>
-                        <groupId>org.apache.maven.plugins</groupId>
-                        <artifactId>maven-surefire-plugin</artifactId>
-                        <version>3.2.5</version>
-                        <configuration>
-                            <includes>
-                                <include>ru/vtb/selftest/**/*Test.java</include>
-                            </includes>
-                            <systemPropertyVariables>
-                                <cenv>test</cenv>
-                                <selftest.registry>${selftest.registry}</selftest.registry>
-                            </systemPropertyVariables>
-                            <environmentVariables>
-                                <TESTCONTAINERS_IMAGE_SUBSTITUTOR>ru.vtb.selftest.support.RegistryImageNameSubstitutor</TESTCONTAINERS_IMAGE_SUBSTITUTOR>
-                            </environmentVariables>
-                        </configuration>
-                    </plugin>
-                </plugins>
-            </build>
         </profile>
     </profiles>
 

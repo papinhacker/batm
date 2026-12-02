@@ -4,6 +4,7 @@ import io.qameta.allure.TmsLink;
 import org.apache.commons.lang3.RandomStringUtils;
 import org.testng.Assert;
 import org.testng.annotations.Test;
+import ru.vtb.core.common.Groups;
 import ru.vtb.api.state.BaseAPIState;
 import ru.vtb.core.common.Log;
 import ru.vtb.core.data.static_data.dto.TransactionDto;
@@ -27,10 +28,11 @@ import static ru.vtb.core.data.static_data.KafkaTopic.*;
 import static ru.vtb.core.data.static_data.MapsKeysConstants.*;
 import static ru.vtb.core.data.static_data.S3Constants.BATM_OUTPUT;
 import static ru.vtb.core.data.static_data.S3Constants.IF_BATM_WAY_IN;
+import static org.assertj.core.api.Assertions.assertThat;
 
 public class BatmClearingTests extends BaseAPIState {
 
-    @Test(description = "Проверка чтения топика batm-in-siorus-devices мс batm_clearing")
+    @Test(groups = {Groups.BATM_CLEARING}, description = "Проверка чтения топика batm-in-siorus-devices мс batm_clearing")
     @TmsLink("BATM-242")
     public void testBATM242() {
         String id = RandomStringUtils.insecure().nextNumeric(8);
@@ -82,23 +84,18 @@ public class BatmClearingTests extends BaseAPIState {
         softAssertAll();
     }
 
-    private void checkUfxJson(String b2lFilename) {
-        String myUfx = UfxHelper.generateJsonUfxFileFromBase2Like(b2lFilename);
+    private void checkUfxJson(File b2lFile) {
+        String myUfx = UfxHelper.generateJsonUfxFileFromBase2Like(b2lFile);
         var myJson = CommonHelper.deserializeJsonToObject(myUfx, BatmClearingOutBatmTransAgrDataRootMessage.class);
         var clearingJson = KafkaHelper.await(BATM_CLEARING_OUT_BATM_TRANS_AGR_DATA, BatmClearingOutBatmTransAgrDataRootMessage.class,
                 KafkaConditions.clearingWithAnyRrn(KafkaConditions.rrnsOf(myJson)), Duration.ofSeconds(long_timeout));
 
-        var clearingTransactions = clearingJson.getTransactions();
-        for (var transaction : clearingTransactions) {
-            transaction.setId(null);
-        }
-        softAssertEquals(
-                clearingTransactions,
-                myJson.getTransactions(),
-                "Json ufx bodies are different");
+        softCheck("Json ufx bodies are different",
+                () -> assertThat(clearingJson.getTransactions()).usingRecursiveComparison().ignoringFields("id")
+                        .isEqualTo(myJson.getTransactions()));
     }
 
-    @Test(description = "Проверка конвертации B2L->JSON")
+    @Test(groups = {Groups.BATM_CLEARING}, description = "Проверка конвертации B2L->JSON")
     @TmsLink("BATM-338")
     public void testBATM338() {
         String b2lFilename = B2LHelper.generateBase2LikeFileName(_298cto);
@@ -107,18 +104,18 @@ public class BatmClearingTests extends BaseAPIState {
                 100);
         s3Service.putObject(IF_BATM_WAY_IN, BATM_OUTPUT, b2lFIle);
 
-        checkUfxJson(b2lFilename);
+        checkUfxJson(b2lFIle);
         softAssertAll();
     }
 
-    @Test(description = "Проверка сохранения передаваемых в JSON транзакций  в бд batm_clearing")
+    @Test(groups = {Groups.BATM_CLEARING}, description = "Проверка сохранения передаваемых в JSON транзакций  в бд batm_clearing")
     @TmsLink("BATM-346")
     public void testBATM346() {
         String b2lFilename = B2LHelper.generateBase2LikeFileName(_298cto);
         File clearingB2lFIle = B2LHelper.generateBase2LikeFile(b2lFilename, Map.of(TERMINAL_TYPE, FL_TO_JSON_M_T));
         s3Service.putObject(IF_BATM_WAY_IN, BATM_OUTPUT, clearingB2lFIle);
 
-        String myUfx = UfxHelper.generateJsonUfxFileFromBase2Like(b2lFilename);
+        String myUfx = UfxHelper.generateJsonUfxFileFromBase2Like(clearingB2lFIle);
         var myJson = CommonHelper.deserializeJsonToObject(myUfx, BatmClearingOutBatmTransAgrDataRootMessage.class);
         KafkaHelper.await(BATM_CLEARING_OUT_BATM_TRANS_AGR_DATA, BatmClearingOutBatmTransAgrDataRootMessage.class,
                 KafkaConditions.clearingWithAnyRrn(KafkaConditions.rrnsOf(myJson)), Duration.ofSeconds(long_timeout));
@@ -153,7 +150,7 @@ public class BatmClearingTests extends BaseAPIState {
         softAssertAll();
     }
 
-    @Test(description = "Проверка разделения транзакций на пачк при конвертации из B2L в JSON ")
+    @Test(groups = {Groups.BATM_CLEARING}, description = "Проверка разделения транзакций на пачк при конвертации из B2L в JSON ")
     @TmsLink("BATM-349")
     public void testBATM349() {
         String b2lFilename = B2LHelper.generateBase2LikeFileName(_298cto);
@@ -169,7 +166,7 @@ public class BatmClearingTests extends BaseAPIState {
         // пачки по 1000 транзакций: ровно ceil(count / 1000) сообщений с транзакциями этого файла (по rrn);
         // общее ожидание — как раньше суммарно: long_timeout на каждую пачку
         var packs = KafkaHelper.awaitAll(BATM_CLEARING_OUT_BATM_TRANS_AGR_DATA, BatmClearingOutBatmTransAgrDataRootMessage.class,
-                KafkaConditions.clearingWithAnyRrn(KafkaConditions.rrnsOfUfx(b2lFilename)), (int) buff,
+                KafkaConditions.clearingWithAnyRrn(KafkaConditions.rrnsOfUfx(b2lFIle)), (int) buff,
                 Duration.ofSeconds(long_timeout * (long) buff));
         packs.forEach(pack -> bodies.addAll(pack.getTransactions()));
 
@@ -180,7 +177,7 @@ public class BatmClearingTests extends BaseAPIState {
         softAssertAll();
     }
 
-    @Test(description = "Проверка транзакционных ограничений конвертации по MCC в UFX 298cto")
+    @Test(groups = {Groups.BATM_CLEARING}, description = "Проверка транзакционных ограничений конвертации по MCC в UFX 298cto")
     @TmsLink("BATM-401")
     public void testBATM401() {
         String b2lFilename = B2LHelper.generateBase2LikeFileName(_298cto);
@@ -195,11 +192,11 @@ public class BatmClearingTests extends BaseAPIState {
                 trans6011mcc);
         s3Service.putObject(IF_BATM_WAY_IN, BATM_OUTPUT, b2lFIle);
 
-        checkUfxJson(b2lFilename);
+        checkUfxJson(b2lFIle);
         softAssertAll();
     }
 
-    @Test(description = "Проверка транзакционных ограничений конвертации по MCC в JSON CORP_038ctd")
+    @Test(groups = {Groups.BATM_CLEARING}, description = "Проверка транзакционных ограничений конвертации по MCC в JSON CORP_038ctd")
     @TmsLink("BATM-402")
     public void testBATM402() {
         String b2lFilename = B2LHelper.generateBase2LikeFileName(CORP_038ctd);
@@ -219,11 +216,11 @@ public class BatmClearingTests extends BaseAPIState {
                 List.of(trans6011mcc, trans6012mcc, transIncorrect, transP2P));
         s3Service.putObject(IF_BATM_WAY_IN, BATM_OUTPUT, b2lFIle);
 
-        checkUfxJson(b2lFilename);
+        checkUfxJson(b2lFIle);
         softAssertAll();
     }
 
-    @Test(description = "Проверка транзакционных ограничений конвертации по MCC в JSON OPS_038ctd")
+    @Test(groups = {Groups.BATM_CLEARING}, description = "Проверка транзакционных ограничений конвертации по MCC в JSON OPS_038ctd")
     @TmsLink("BATM-414")
     public void testBATM414() {
         String b2lFilename = B2LHelper.generateBase2LikeFileName(OPS_038ctd);
@@ -240,11 +237,11 @@ public class BatmClearingTests extends BaseAPIState {
                 List.of(trans6011mcc, trans6012mcc, transIncorrect));
         s3Service.putObject(IF_BATM_WAY_IN, BATM_OUTPUT, b2lFIle);
 
-        checkUfxJson(b2lFilename);
+        checkUfxJson(b2lFIle);
         softAssertAll();
     }
 
-    @Test(description = "Проверка конвертации B2L->JSON, atm_migration=true, CORP_038cto")
+    @Test(groups = {Groups.BATM_CLEARING}, description = "Проверка конвертации B2L->JSON, atm_migration=true, CORP_038cto")
     @TmsLink("BATM-419")
     public void testBATM419() {
         String b2lFilename = B2LHelper.generateBase2LikeFileName(CORP_038cto);
@@ -254,11 +251,11 @@ public class BatmClearingTests extends BaseAPIState {
                         TERMINAL_TYPE, CORP_TO_JSON_M_T)));
         s3Service.putObject(IF_BATM_WAY_IN, BATM_OUTPUT, b2lFIle);
 
-        checkUfxJson(b2lFilename);
+        checkUfxJson(b2lFIle);
         softAssertAll();
     }
 
-    @Test(description = "Проверка конвертации B2L->JSON, atm_migration=true, CORP_038ctd")
+    @Test(groups = {Groups.BATM_CLEARING}, description = "Проверка конвертации B2L->JSON, atm_migration=true, CORP_038ctd")
     @TmsLink("BATM-420")
     public void testBATM420() {
         String b2lFilename = B2LHelper.generateBase2LikeFileName(CORP_038ctd);
@@ -268,11 +265,11 @@ public class BatmClearingTests extends BaseAPIState {
                         TERMINAL_TYPE, CORP_TO_JSON_M_T)));
         s3Service.putObject(IF_BATM_WAY_IN, BATM_OUTPUT, b2lFIle);
 
-        checkUfxJson(b2lFilename);
+        checkUfxJson(b2lFIle);
         softAssertAll();
     }
 
-    @Test(description = "Проверка конвертации B2L->JSON, atm_migration=false, 298cto")
+    @Test(groups = {Groups.BATM_CLEARING}, description = "Проверка конвертации B2L->JSON, atm_migration=false, 298cto")
     @TmsLink("BATM-421")
     public void testBATM421() {
         String b2lFilename = B2LHelper.generateBase2LikeFileName(_298cto);
@@ -283,11 +280,11 @@ public class BatmClearingTests extends BaseAPIState {
                         MCC, "6011")));
         s3Service.putObject(IF_BATM_WAY_IN, BATM_OUTPUT, b2lFIle);
 
-        checkUfxJson(b2lFilename);
+        checkUfxJson(b2lFIle);
         softAssertAll();
     }
 
-    @Test(description = "Проверка конвертации B2L->JSON, atm_migration=false, VTB24_038cto")
+    @Test(groups = {Groups.BATM_CLEARING}, description = "Проверка конвертации B2L->JSON, atm_migration=false, VTB24_038cto")
     @TmsLink("BATM-422")
     public void testBATM422() {
         String b2lFilename = B2LHelper.generateBase2LikeFileName(VTB24_038cto);
@@ -305,7 +302,7 @@ public class BatmClearingTests extends BaseAPIState {
         softAssertAll();
     }
 
-    @Test(description = "Проверка конвертации B2L->JSON, atm_migration=true, VTB24_038cto")
+    @Test(groups = {Groups.BATM_CLEARING}, description = "Проверка конвертации B2L->JSON, atm_migration=true, VTB24_038cto")
     @TmsLink("BATM-423")
     public void testBATM423() {
         String b2lFilename = B2LHelper.generateBase2LikeFileName(VTB24_038cto);
@@ -315,11 +312,11 @@ public class BatmClearingTests extends BaseAPIState {
                         TERMINAL_TYPE, FL_TO_JSON_M_T)));
         s3Service.putObject(IF_BATM_WAY_IN, BATM_OUTPUT, b2lFIle);
 
-        checkUfxJson(b2lFilename);
+        checkUfxJson(b2lFIle);
         softAssertAll();
     }
 
-    @Test(description = "Проверка конвертации B2L->JSON, atm_migration=true, D_038cto")
+    @Test(groups = {Groups.BATM_CLEARING}, description = "Проверка конвертации B2L->JSON, atm_migration=true, D_038cto")
     @TmsLink("BATM-424")
     public void testBATM424() {
         String b2lFilename = B2LHelper.generateBase2LikeFileName(D_038cto);
@@ -329,11 +326,11 @@ public class BatmClearingTests extends BaseAPIState {
                         TERMINAL_TYPE, FL_TO_JSON_M_T)));
         s3Service.putObject(IF_BATM_WAY_IN, BATM_OUTPUT, b2lFIle);
 
-        checkUfxJson(b2lFilename);
+        checkUfxJson(b2lFIle);
         softAssertAll();
     }
 
-    @Test(description = "Проверка конвертации B2L->JSON, atm_migration=false, D_038cto")
+    @Test(groups = {Groups.BATM_CLEARING}, description = "Проверка конвертации B2L->JSON, atm_migration=false, D_038cto")
     @TmsLink("BATM-425")
     public void testBATM425() {
         String b2lFilename = B2LHelper.generateBase2LikeFileName(D_038cto);
@@ -350,7 +347,7 @@ public class BatmClearingTests extends BaseAPIState {
         softAssertAll();
     }
 
-    @Test(description = "Проверка конвертации B2L->JSON, atm_migration=false, OPS_038ctd")
+    @Test(groups = {Groups.BATM_CLEARING}, description = "Проверка конвертации B2L->JSON, atm_migration=false, OPS_038ctd")
     @TmsLink("BATM-426")
     public void testBATM426() {
         String b2lFilename = B2LHelper.generateBase2LikeFileName(OPS_038ctd);
@@ -367,7 +364,7 @@ public class BatmClearingTests extends BaseAPIState {
         softAssertAll();
     }
 
-    @Test(description = "Проверка конвертации B2L->JSON, atm_migration=true, OPS_038ctd")
+    @Test(groups = {Groups.BATM_CLEARING}, description = "Проверка конвертации B2L->JSON, atm_migration=true, OPS_038ctd")
     @TmsLink("BATM-427")
     public void testBATM427() {
         String b2lFilename = B2LHelper.generateBase2LikeFileName(OPS_038ctd);
@@ -377,11 +374,11 @@ public class BatmClearingTests extends BaseAPIState {
                         TERMINAL_TYPE, FL_TO_JSON_M_T))));
         s3Service.putObject(IF_BATM_WAY_IN, BATM_OUTPUT, b2lFIle);
 
-        checkUfxJson(b2lFilename);
+        checkUfxJson(b2lFIle);
         softAssertAll();
     }
 
-    @Test(description = "Проверка транзакционных ограничений конвертации по MCC в JSON CORP_038cto")
+    @Test(groups = {Groups.BATM_CLEARING}, description = "Проверка транзакционных ограничений конвертации по MCC в JSON CORP_038cto")
     @TmsLink("BATM-428")
     public void testBATM428() {
         String b2lFilename = B2LHelper.generateBase2LikeFileName(CORP_038cto);
@@ -402,11 +399,11 @@ public class BatmClearingTests extends BaseAPIState {
                 trans);
         s3Service.putObject(IF_BATM_WAY_IN, BATM_OUTPUT, b2lFIle);
 
-        checkUfxJson(b2lFilename);
+        checkUfxJson(b2lFIle);
         softAssertAll();
     }
 
-    @Test(description = "Проверка транзакционных ограничений конвертации по MCC в JSON VTB24_038cto")
+    @Test(groups = {Groups.BATM_CLEARING}, description = "Проверка транзакционных ограничений конвертации по MCC в JSON VTB24_038cto")
     @TmsLink("BATM-429")
     public void testBATM429() {
         String b2lFilename = B2LHelper.generateBase2LikeFileName(VTB24_038cto);
@@ -427,11 +424,11 @@ public class BatmClearingTests extends BaseAPIState {
                 trans);
         s3Service.putObject(IF_BATM_WAY_IN, BATM_OUTPUT, b2lFIle);
 
-        checkUfxJson(b2lFilename);
+        checkUfxJson(b2lFIle);
         softAssertAll();
     }
 
-    @Test(description = "Проверка транзакционных ограничений конвертации по MCC в JSON D_038cto")
+    @Test(groups = {Groups.BATM_CLEARING}, description = "Проверка транзакционных ограничений конвертации по MCC в JSON D_038cto")
     @TmsLink("BATM-430")
     public void testBATM430() {
         String b2lFilename = B2LHelper.generateBase2LikeFileName(D_038cto);
@@ -456,11 +453,11 @@ public class BatmClearingTests extends BaseAPIState {
                 trans);
         s3Service.putObject(IF_BATM_WAY_IN, BATM_OUTPUT, b2lFIle);
 
-        checkUfxJson(b2lFilename);
+        checkUfxJson(b2lFIle);
         softAssertAll();
     }
 
-    @Test(description = "Проверка конвертации B2L->JSON, atm_migration=true, 038cts (Самоинкассация)")
+    @Test(groups = {Groups.BATM_CLEARING}, description = "Проверка конвертации B2L->JSON, atm_migration=true, 038cts (Самоинкассация)")
     @TmsLink("BATM-505")
     public void testBATM505() {
         String b2lFilename = B2LHelper.generateBase2LikeFileName(_038cts);
@@ -471,7 +468,7 @@ public class BatmClearingTests extends BaseAPIState {
                 trans);
         s3Service.putObject(IF_BATM_WAY_IN, BATM_OUTPUT, b2lFIle);
 
-        checkUfxJson(b2lFilename);
+        checkUfxJson(b2lFIle);
         softAssertAll();
     }
 }

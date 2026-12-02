@@ -1,269 +1,245 @@
 package ru.vtb.core.utils.sql;
 
-import lombok.NonNull;
 import org.awaitility.Awaitility;
 import org.awaitility.core.ConditionTimeoutException;
 import ru.vtb.core.common.Log;
-import ru.vtb.core.utils.sql.results.ColumnComposer;
-import ru.vtb.core.utils.sql.results.ColumnIndexSupplier;
 import ru.vtb.core.utils.sql.results.ResultSetComposer;
 
-import java.sql.*;
+import javax.sql.DataSource;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Types;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Supplier;
+import java.util.stream.Collectors;
 
 import static org.awaitility.pollinterval.FibonacciPollInterval.fibonacci;
-import static ru.vtb.core.common.EnvConstants.*;
 
+/**
+ * Запросы к одной БД стенда через пул соединений ({@link DataSources}).
+ * <ul>
+ *     <li>ошибка SQL — RuntimeException с именем БД, текстом запроса и параметрами; пустой результат — не ошибка;</li>
+ *     <li>{@code await*} опрашивают БД, пока не появятся строки; таймаут — пустой результат и warning в лог,
+ *     а ошибка SQL во время опроса — сразу исключение;</li>
+ *     <li>параметры запроса передаются только varargs {@code params} (таймаут — отдельным Duration).</li>
+ * </ul>
+ * <p>
+ * Параметры БД стенда ({@link #SQLHelper(Database)}) передаются как <b>нетипизированные литералы</b>:
+ * значение — строкой ({@code String.valueOf}) через {@code setObject(i, строка, Types.OTHER)}, драйвер PostgreSQL
+ * отправляет такой параметр с типом unspecified, и сервер выводит его тип из контекста (из типа колонки) —
+ * так же, как для литерала {@code '...'} в тексте запроса. Поэтому {@code uuid_col = ?}, {@code numeric_col = ?},
+ * {@code timestamp_col = ?}, {@code bool_col = ?} со строковым значением работают, как раньше работала подстановка
+ * {@code '%s'}. Коллекция — нетипизированный литерал массива {@code {"a","b"}} для {@code col = ANY(?)}.
+ * null не допускается (раньше подставлялась строка 'null') — IllegalArgumentException.
+ */
 public class SQLHelper {
 
-    public static final String SOLAR = "solar";
-    public static final String SOLAR_ACC = "solar_acc";
-    public static final String BATM_DEVICES = "batm_devices";
-    public static final String BATM_CLEARING = "batm_clearing";
-    public static final String BATM_ZOD = "batm_zod";
-    public static final String BATM_BIN = "batm_bin_file";
-    public static final String BATM_OUTBOX = "batm_outbox";
-    public static final String BATM_ACC_ROUTE_S3 = "batm_acc_route_s3";
-    public static final String BATM_ACC_ROUTE_PP = "batm_acc_route_pp";
-    public static final String BATM_ACC = "batm_acc";
-    public static final String BATM_TRANSACTIONS_AGR = "batm_transactions_agr";
-    public static final String BATM_TRANSACTIONS_AGR_SRV = "batm_transactions_agr_srv";
+    private final String dbName;
+    private final Supplier<DataSource> dataSource;
+    private final boolean untypedParameters;
 
-    public static final String BATM_OPERATIONS_SIOR = "batm_operations_sior";
-    public static final String BATM_SIOR_PRODUCT_ACC = "batm_sior_product_acc";
-
-    private final String path;
-    private final String login;
-    private String password = DB_DEFAULT_PASSWORD;
-
-    public SQLHelper(String dbPath) {
-        String loginPostfix = "_admin";
-        switch (dbPath) {
-            case SOLAR -> {
-                path = dbPath;
-                login = SOLAR + loginPostfix;
-            }
-            case SOLAR_ACC -> {
-                path = dbPath;
-                login = SOLAR_ACC + loginPostfix;
-            }
-            case BATM_DEVICES -> {
-                path = dbPath;
-                login = BATM_DEVICES + loginPostfix;
-            }
-            case BATM_CLEARING -> {
-                path = dbPath;
-                login = BATM_CLEARING + loginPostfix;
-            }
-            case BATM_ZOD -> {
-                path = dbPath;
-                login = BATM_ZOD + loginPostfix;
-            }
-            case BATM_BIN -> {
-                path = dbPath;
-                login = BATM_BIN + loginPostfix;
-                password = DB_BATM_BIN_PASSWORD;
-            }
-            case BATM_OUTBOX -> {
-                path = dbPath;
-                login = BATM_OUTBOX + loginPostfix;
-                password = DB_BATM_OUTBOX_PASSWORD;
-            }
-            case BATM_ACC_ROUTE_S3 -> {
-                path = dbPath;
-                login = BATM_ACC_ROUTE_S3 + loginPostfix;
-                password = DB_BATM_ACC_ROUTE_PASSWORD;
-            }
-            case BATM_ACC_ROUTE_PP -> {
-                path = dbPath;
-                login = BATM_ACC_ROUTE_PP + loginPostfix;
-                password = DB_BATM_ACC_ROUTE_PASSWORD;
-            }
-            case BATM_ACC -> {
-                path = dbPath;
-                login = BATM_ACC + loginPostfix;
-                password = DB_BATM_ACC_PASSWORD;
-            }
-            case BATM_TRANSACTIONS_AGR -> {
-                path = dbPath;
-                login = BATM_TRANSACTIONS_AGR + loginPostfix;
-                password = DB_BATM_TRANSACTIONS_AGR_PASSWORD;
-            }
-            case BATM_TRANSACTIONS_AGR_SRV -> {
-                path = dbPath;
-                login = BATM_TRANSACTIONS_AGR_SRV + loginPostfix;
-                password = DB_BATM_TRANSACTIONS_AGR_SRV_PASSWORD;
-            }
-            case BATM_OPERATIONS_SIOR -> {
-                path = dbPath;
-                login = BATM_OPERATIONS_SIOR + loginPostfix;
-                password = DB_BATM_OPERATIONS_SIOR_PASSWORD;
-            }
-            case BATM_SIOR_PRODUCT_ACC -> {
-                path = dbPath;
-                login = BATM_SIOR_PRODUCT_ACC + loginPostfix;
-                password = DB_BATM_SIOR_PRODUCT_ACC_PASSWORD;
-            }
-            default -> throw new UnsupportedOperationException("Database path must be provided");
-        }
-    }
-
-    private Connection getNewConnection() throws SQLException {
-        return DriverManager.getConnection(DB_URI + path, login, password);
+    /**
+     * БД стенда (PostgreSQL): параметры — нетипизированные литералы.
+     */
+    public SQLHelper(Database database) {
+        this(database.getDbName(), () -> DataSources.get(database), true);
     }
 
     /**
-     * Выполняет передаваемый SQL запрос
-     *
-     * @param sqlQuery - SQL запрос для выполнения
+     * Для офлайн-тестов: своя БД (например, H2) вместо стенда; параметры передаются типизированными
+     * ({@code setObject(i, значение)}).
      */
-    public void executeUpdate(String sqlQuery) {
-        Log.info("Отправляем запрос в бд '%s' запрос - '%s'".formatted(path, sqlQuery.replaceAll("[\t\n]", " ")));
-        try (var connection = getNewConnection();
-             var statement = connection.prepareStatement(sqlQuery)) {
+    public SQLHelper(String dbName, DataSource dataSource) {
+        this(dbName, () -> dataSource, false);
+    }
+
+    private SQLHelper(String dbName, Supplier<DataSource> dataSource, boolean untypedParameters) {
+        this.dbName = dbName;
+        this.dataSource = dataSource;
+        this.untypedParameters = untypedParameters;
+    }
+
+    /**
+     * Для офлайн-тестов на PostgreSQL: своя БД, параметры — нетипизированные литералы, как у БД стенда.
+     */
+    public static SQLHelper withUntypedParameters(String dbName, DataSource dataSource) {
+        return new SQLHelper(dbName, () -> dataSource, true);
+    }
+
+    /**
+     * @return имя БД (для сообщений об ошибках)
+     */
+    public String getDbName() {
+        return dbName;
+    }
+
+    /**
+     * Выполняет запрос на изменение данных.
+     */
+    public void executeUpdate(String sqlQuery, Object... params) {
+        logQuery(sqlQuery, params, true);
+        try (Connection connection = dataSource.get().getConnection();
+             PreparedStatement statement = prepare(connection, sqlQuery, params)) {
             statement.executeUpdate();
         } catch (SQLException e) {
-            Log.error("Не получилось выполнить SQL запрос. Причина: " + e.getMessage());
+            throw sqlError(e, sqlQuery, params);
         }
     }
 
     /**
-     * Получает данные по заданным наименованиеям столбцов
-     *
-     * @param executeQuery - SQL запрос для выполнения
-     * @param columnNames  - наименование колонок
-     * @return ключ - это наименование колонки и лист значений по данному ключу
+     * @return строки результата (колонка → значение); пустой список, если строк нет
      */
-    public Map<String, List<String>> getRowsFromDB(String executeQuery, String... columnNames) {
-        if (!executeQuery.contains("*") && !executeQuery.contains("select exists (")) {
-            throw new RuntimeException("Некорректный SQL запрос. Для поиска индекса нужного столбца по имени," +
-                    "Необходимо указать в запросе выбор всех столбцов.");
+    public List<Map<String, Object>> query(String sqlQuery, Object... params) {
+        logQuery(sqlQuery, params, true);
+        return execute(ResultSetComposer.ROWS_COMPOSER, sqlQuery, params);
+    }
+
+    /**
+     * То же, что {@link #query}, но текст запроса пишется в лог только на уровне DEBUG (для частых опросов).
+     */
+    public List<Map<String, Object>> queryQuiet(String sqlQuery, Object... params) {
+        logQuery(sqlQuery, params, false);
+        return execute(ResultSetComposer.ROWS_COMPOSER, sqlQuery, params);
+    }
+
+    /**
+     * Опрашивает БД, пока запрос не вернёт строки.
+     *
+     * @return строки результата; по таймауту — пустой список и warning в лог
+     */
+    public List<Map<String, Object>> awaitRows(String sqlQuery, Duration timeout, Object... params) {
+        logQuery(sqlQuery, params, true);
+        if (timeout.isZero() || timeout.isNegative()) {
+            // как раньше: таймаут 0 — один запрос без ожидания
+            return execute(ResultSetComposer.ROWS_COMPOSER, sqlQuery, params);
         }
-        Map<String, List<String>> result = getColumnValues(executeQuery, rsmd -> getColumnIndexes(rsmd, columnNames));
-        if (result.isEmpty()) {
-            String message = "Не удалось найти значений по запросу: \n" + executeQuery;
-            Log.error(message);
-            throw new RuntimeException(message);
+        List<List<Map<String, Object>>> last = new ArrayList<>(List.of(List.of()));
+        List<RuntimeException> failure = new ArrayList<>();
+        try {
+            Awaitility.await()
+                    .pollInSameThread()
+                    .atMost(timeout)
+                    .pollDelay(Duration.ZERO)
+                    .pollInterval(fibonacci(TimeUnit.SECONDS).offset(2))
+                    .until(() -> {
+                        try {
+                            List<Map<String, Object>> rows = execute(ResultSetComposer.ROWS_COMPOSER, sqlQuery, params);
+                            last.set(0, rows);
+                            return !rows.isEmpty();
+                        } catch (RuntimeException e) {
+                            failure.add(e);
+                            return true;
+                        }
+                    });
+        } catch (ConditionTimeoutException e) {
+            Log.warning("В БД '%s' за %d с не появились строки по запросу: %s. Параметры: %s"
+                    .formatted(dbName, timeout.toSeconds(), oneLine(sqlQuery), Arrays.toString(params)));
+        }
+        if (!failure.isEmpty()) {
+            throw failure.get(0);
+        }
+        return last.get(0);
+    }
+
+    /**
+     * @return первое поле первой строки как строка; пустая строка, если строк нет
+     */
+    public String queryFirstField(String sqlQuery, Object... params) {
+        logQuery(sqlQuery, params, true);
+        return execute(ResultSetComposer.FIRST_ROW_FIRST_FIELD_COMPOSER, sqlQuery, params).toString();
+    }
+
+    /**
+     * Опрашивает БД, пока запрос не вернёт строки.
+     *
+     * @return первое поле первой строки как строка; по таймауту — пустая строка и warning в лог
+     */
+    public String awaitFirstField(String sqlQuery, Duration timeout, Object... params) {
+        List<Map<String, Object>> rows = awaitRows(sqlQuery, timeout, params);
+        return rows.isEmpty() ? "" : String.valueOf(rows.get(0).values().iterator().next());
+    }
+
+    /* ---------------------------------------------------------------------------------------------- */
+
+    private <T> T execute(ResultSetComposer<T> composer, String sqlQuery, Object... params) {
+        T result = composer.createResultStorage();
+        try (Connection connection = dataSource.get().getConnection();
+             PreparedStatement statement = prepare(connection, sqlQuery, params);
+             ResultSet resultSet = statement.executeQuery()) {
+            composer.composeLines(result, resultSet);
+        } catch (SQLException e) {
+            throw sqlError(e, sqlQuery, params);
         }
         return result;
     }
 
-    /**
-     * Выполняет запрос и собирает список строк
-     *
-     * @param sqlQuery - SQL запрос для выполнения
-     * @param params   - параметры запроса
-     * @return набор строк результатов
-     */
-    public List<Map<String, Object>> getRowLinesFromDB(String sqlQuery, Long timeoutInSecs, Object... params) {
-        return getResultsAndCompose(ResultSetComposer.ROWS_COMPOSER, sqlQuery, timeoutInSecs, true, params);
-    }
-
-    public List<Map<String, Object>> getRowLinesFromDB(String sqlQuery, Object... params) {
-        return getRowLinesFromDB(sqlQuery, 0L, true, params);
-    }
-
-    public List<Map<String, Object>> getRowLinesFromDB(String sqlQuery, Long timeoutInSecs, Boolean log, Object... params) {
-        return getResultsAndCompose(ResultSetComposer.ROWS_COMPOSER, sqlQuery,timeoutInSecs, log, params);
-    }
-
-    public List<Map<String, Object>> getRowLinesFromDB(String sqlQuery, Boolean log, Object... params) {
-        return getRowLinesFromDB(sqlQuery, 0L, log, params);
-    }
-
-    /**
-     * Выполняет запрос и возвращает первое значение первой строки и первого столбца
-     *
-     * @param sqlQuery - SQL запрос для выполнения
-     * @param params   - параметры запроса
-     * @return набор строк результатов
-     */
-    public String getFirstFieldFromDB(String sqlQuery, Long timeoutInSecs, Object... params) {
-        return getResultsAndCompose(ResultSetComposer.FIRST_ROW_FIRST_FIELD_COMPOSER, sqlQuery, timeoutInSecs, params).toString();
-    }
-
-    public String getFirstFieldFromDB(String sqlQuery, Object... params) {
-        return getFirstFieldFromDB(sqlQuery, 0L, params);
-    }
-
-    /**
-     * Выполняет запрос и достаёт из него только те колонки, номера которых отдаёт поставщик
-     *
-     * @param executeQuery        - SQL запрос для выполнения
-     * @param columnIndexSupplier - поставщик индексов
-     * @param params              - параметры запроса
-     * @return набор "наименование колонки - значение строк колонки"
-     */
-    @NonNull
-    private Map<String, List<String>> getColumnValues(String executeQuery, ColumnIndexSupplier columnIndexSupplier, Object... params) {
-        return getResultsAndCompose(new ColumnComposer(columnIndexSupplier), executeQuery, 0L, params);
-    }
-
-    /**
-     * Выполняет запрос и собирает его результаты согласно переданному сборщику
-     *
-     * @param resultSetComposer - сборщик результатов выполнения запросов
-     * @param sqlQuery          - SQL запрос для выполнения
-     * @param params            - параметры запроса
-     * @return собранную в заданную сборщиком коллекцию результатов выполнения запросов
-     */
-    private <T> T getResultsAndCompose(ResultSetComposer<T> resultSetComposer, String sqlQuery, Long timeoutInSecs, Object... params) {
-        return getResultsAndCompose(resultSetComposer, sqlQuery, timeoutInSecs, true, params);
-    }
-
-    private <T> T getResultsAndCompose(ResultSetComposer<T> resultSetComposer, String sqlQuery, Long timeoutInSecs, Boolean log, Object... params) {
-        T result = resultSetComposer.createResultStorage();
-        String logMessage = "Отправляем запрос в бд '%s' запрос - '%s'".formatted(path, sqlQuery.replaceAll("[\t\n]", " "));
-        if (log) {
-            Log.info(logMessage);
-        } else {
-            Log.debug(logMessage);
+    private PreparedStatement prepare(Connection connection, String sqlQuery, Object... params) throws SQLException {
+        if (untypedParameters) {
+            checkNoNulls(sqlQuery, params);
         }
-        try (var connection = getNewConnection();
-             var statement = connection.prepareStatement(sqlQuery)) {
+        PreparedStatement statement = connection.prepareStatement(sqlQuery);
+        try {
             for (int i = 0; i < params.length; i++) {
-                statement.setObject(i + 1, params[i]);
-            }
-            if (timeoutInSecs > 0) {
-                Awaitility.await().pollInSameThread()
-                        .timeout(timeoutInSecs, TimeUnit.SECONDS)
-                        .pollInterval(fibonacci(TimeUnit.SECONDS).offset(2))
-                        .ignoreExceptions()
-                        .until(() -> {
-                            ResultSet resultSet = statement.executeQuery();
-                            return resultSet.next();
-                        });
-            }
-            resultSetComposer.composeLines(result, statement.executeQuery());
-        } catch (SQLException | ConditionTimeoutException e) {
-            Log.warning("Unable to compose result of SQL query. Reason is: " + e.getMessage());
-        }
-        return result;
-    }
-
-    /**
-     * Получает индексы колонок по их именам
-     *
-     * @param resultSetMetaData - метаданные для считывания индексов
-     * @param columnNames       - имена колонок, для которых необходимо получить индексы
-     * @return массив считанных данных
-     */
-    private int[] getColumnIndexes(ResultSetMetaData resultSetMetaData, String... columnNames) throws SQLException {
-        int[] resultIndexes = new int[columnNames.length];
-        int indexToFill = 0;
-
-        final int totalColumnsCount = resultSetMetaData.getColumnCount();
-        for (String name : columnNames) {
-            int foundIndex = -1;
-            for (int i = 1; foundIndex == -1 && i <= totalColumnsCount; i++) {
-                if (resultSetMetaData.getColumnName(i).equalsIgnoreCase(name)) {
-                    foundIndex = i;
+                if (untypedParameters) {
+                    // Types.OTHER + строка: pgjdbc шлёт параметр с типом unspecified, тип выводит сервер, как для литерала
+                    statement.setObject(i + 1, untypedLiteral(params[i]), Types.OTHER);
+                } else {
+                    statement.setObject(i + 1, params[i]);
                 }
             }
-            resultIndexes[indexToFill++] = foundIndex;
+        } catch (SQLException e) {
+            statement.close();
+            throw e;
         }
-        return resultIndexes;
+        return statement;
+    }
+
+    private void checkNoNulls(String sqlQuery, Object... params) {
+        for (int i = 0; i < params.length; i++) {
+            boolean nullElement = params[i] instanceof Collection<?> collection && collection.stream().anyMatch(e -> e == null);
+            if (params[i] == null || nullElement) {
+                throw new IllegalArgumentException("Параметр %d запроса в БД '%s' — null%s. Запрос: %s. Параметры: %s"
+                        .formatted(i + 1, dbName, nullElement ? " в списке" : "", oneLine(sqlQuery), Arrays.toString(params)));
+            }
+        }
+    }
+
+    /**
+     * @return строка литерала: значение как есть или, для коллекции, литерал массива PostgreSQL {"a","b"}
+     */
+    static String untypedLiteral(Object value) {
+        if (value instanceof Collection<?> collection) {
+            return collection.stream()
+                    .map(e -> "\"" + String.valueOf(e).replace("\\", "\\\\").replace("\"", "\\\"") + "\"")
+                    .collect(Collectors.joining(",", "{", "}"));
+        }
+        return String.valueOf(value);
+    }
+
+    private RuntimeException sqlError(SQLException e, String sqlQuery, Object... params) {
+        return new RuntimeException("Ошибка SQL в БД '%s': %s. Запрос: %s. Параметры: %s"
+                .formatted(dbName, e.getMessage(), oneLine(sqlQuery), Arrays.toString(params)), e);
+    }
+
+    private void logQuery(String sqlQuery, Object[] params, boolean info) {
+        String message = "Отправляем запрос в бд '%s' запрос - '%s'%s".formatted(dbName, oneLine(sqlQuery),
+                params.length == 0 ? "" : ", параметры " + Arrays.toString(params));
+        if (info) {
+            Log.info(message);
+        } else {
+            Log.debug(message);
+        }
+    }
+
+    private static String oneLine(String sqlQuery) {
+        return sqlQuery.replaceAll("\\s+", " ").trim();
     }
 }

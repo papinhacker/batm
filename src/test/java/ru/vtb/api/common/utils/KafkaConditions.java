@@ -5,10 +5,12 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import ru.vtb.core.data.static_data.dto.TransactionDto;
 import ru.vtb.core.models.kafka.batm_clearing_out_batm_trans_data.BatmClearingOutBatmTransAgrDataRootMessage;
 import ru.vtb.core.models.kafka.batm_clearing_out_batm_trans_data.TransactionsItem;
+import ru.vtb.core.common.JsonMappers;
 import ru.vtb.core.utils.CommonHelper;
 import ru.vtb.core.utils.UfxHelper;
 import ru.vtb.core.utils.kafka.Described;
 
+import java.io.File;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -17,7 +19,8 @@ import java.util.stream.Collectors;
  */
 public final class KafkaConditions {
 
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+    /** Общий mapper: новое поле в сообщении клиринга — warning, а не «не сообщение клиринга» */
+    private static final ObjectMapper MAPPER = JsonMappers.JSON;
 
     private KafkaConditions() {
     }
@@ -33,8 +36,8 @@ public final class KafkaConditions {
     /**
      * @return rrn транзакций, которые попадут в JSON клиринга по файлу (та же конвертация, что делает тест: UfxHelper)
      */
-    public static Set<String> rrnsOfUfx(String b2lFilename) {
-        return rrnsOf(CommonHelper.deserializeJsonToObject(UfxHelper.generateJsonUfxFileFromBase2Like(b2lFilename),
+    public static Set<String> rrnsOfUfx(File b2lFile) {
+        return rrnsOf(CommonHelper.deserializeJsonToObject(UfxHelper.generateJsonUfxFileFromBase2Like(b2lFile),
                 BatmClearingOutBatmTransAgrDataRootMessage.class));
     }
 

@@ -13,6 +13,12 @@
             <useProjectArtifact>true</useProjectArtifact>
             <unpack>true</unpack>
             <scope>test</scope>
+            <!-- только для офлайн-тестов фреймворка (mvn test), в fat-jar не нужны (вместе с транзитивными) -->
+            <useTransitiveFiltering>true</useTransitiveFiltering>
+            <excludes>
+                <exclude>org.testcontainers:*</exclude>
+                <exclude>com.h2database:h2</exclude>
+            </excludes>
         </dependencySet>
     </dependencySets>
     <fileSets>
@@ -22,6 +28,10 @@
             <includes>
                 <include>**/*.class</include>
             </includes>
+            <!-- офлайн-тесты фреймворка запускаются только через mvn test -->
+            <excludes>
+                <exclude>ru/vtb/selftest/**</exclude>
+            </excludes>
             <useDefaultExcludes>true</useDefaultExcludes>
         </fileSet>
         <fileSet>
