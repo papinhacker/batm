@@ -14,8 +14,10 @@
 
 ## Команды
 - Сборка: mvn -q test-compile
-- Офлайн-тесты фреймворка: mvn -q test -Pselftest
+- Офлайн-тесты фреймворка: mvn -q test (только ru.vtb.selftest; в fat-jar не попадают)
 - Fat-jar: mvn -q package -DskipTests
+- Вместо mvn можно ./mvnw (Maven 3.9.16 из зеркала). .mvn/maven.config подключает src/main/resources/settings.xml
+  к любому запуску из каталога проекта; явный -s в командной строке его перекрывает.
 
 ## Ограничения среды
 - Сетевого доступа к стендам (ift/preprod) нет. Не пытайся запускать тесты на стенде и не подбирай
@@ -54,7 +56,7 @@
 3. Добавить топики в `KafkaTopic` с `KafkaCluster.<ИМЯ>` и моделью для десериализации (имя — без префикса контура).
 4. Проверить: пустой bootstrap — кластер выключен (WARNING, его тесты падают с «не запущено чтение»);
    при старте прогон ждёт фиксации позиций всех партиций, недоступный кластер или несуществующий топик
-   роняют весь прогон. Конфигурацию покрывает `mvn -q test -Pselftest` (KafkaClusterConfigTest).
+   роняют весь прогон. Конфигурацию покрывает `mvn -q test` (KafkaClusterConfigTest).
 5. В тестах искать только через `KafkaHelper.await` / `awaitAll` / `awaitRaw` / `assertNoMessage`
    (см. docs/kafka-design.md).
 

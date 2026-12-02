@@ -251,7 +251,7 @@ Seen<Instruction> seen = instructions.await(() -> instructions.findByInstruction
 1. pom: `hibernate-core` 6.6.59.Final, `jackson-datatype-jsr310`. В `assembly.xml` — `metaInf-services`.
 2. `ru.vtb.core.db`: `EntityScanner`, `SessionFactories`, `SchemaCheck` (сбор расхождений), `BaseRepository`,
    `Where`, `Seen`. В `TestNGListener`: валидация в `onStart` по `-Ddb.validate`, `closeAll` в `onFinish`.
-3. Selftest (`mvn -q test -Pselftest`), тестовые entity в `ru.vtb.selftest.db.entity.*`:
+3. Selftest (`mvn -q test`), тестовые entity в `ru.vtb.selftest.db.entity.*`:
    - сканер: каталог, временный jar, пустой пакет, подпакеты, `@Embeddable`, дубль имени entity;
    - H2: фабрика не создаётся без entity; `findById`, `findOne` (0, 1, >1), `findAll`;
    - `await`: запись появляется во время ожидания; история меняющихся состояний; таймаут с историей в тексте;

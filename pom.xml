@@ -13,6 +13,10 @@
 
     <properties>
         <maven.compiler.release>21</maven.compiler.release>
+        <maven-compiler-plugin.version>3.16.0</maven-compiler-plugin.version>
+        <maven-surefire-plugin.version>3.6.1</maven-surefire-plugin.version>
+        <!-- префикс реестра образов для Testcontainers в selftest: -Dselftest.registry=registry.example.com -->
+        <selftest.registry/>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <!--Testing stack-->
         <testng.version>7.4.0</testng.version>
@@ -27,7 +31,7 @@
         <datafaker.version>3.0.0</datafaker.version>
         <jackson-annotations.version>2.22</jackson-annotations.version>
         <jakarta.persistence.version>3.1.0</jakarta.persistence.version>
-        <commons-io.version>2.15.1</commons-io.version>
+        <commons-io.version>2.20.0</commons-io.version>
         <jetbrains-runtime-annotations.version>1.0.1</jetbrains-runtime-annotations.version>
         <awssdk.version>2.46.15</awssdk.version>
         <kafka.version>4.3.0</kafka.version>
@@ -69,7 +73,7 @@
         <dependency>
             <groupId>org.apache.commons</groupId>
             <artifactId>commons-compress</artifactId>
-            <version>1.26.1</version>
+            <version>${apache.commons-compress.version}</version>
         </dependency>
         <dependency>
             <groupId>com.fasterxml.jackson.core</groupId>
@@ -91,6 +95,8 @@
             <groupId>org.projectlombok</groupId>
             <artifactId>lombok</artifactId>
             <version>${lombok.version}</version>
+            <!-- только при компиляции (annotation processor, см. maven-compiler-plugin) -->
+            <scope>provided</scope>
         </dependency>
         <dependency>
             <groupId>org.postgresql</groupId>
@@ -242,6 +248,31 @@
             <version>${simple-java-mail.version}</version>
             <scope>test</scope>
         </dependency>
+        <!-- Офлайн-тесты фреймворка (ru.vtb.selftest): Testcontainers и H2; в fat-jar не попадают (assembly.xml) -->
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers</artifactId>
+            <version>${testcontainers.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.h2database</groupId>
+            <artifactId>h2</artifactId>
+            <version>${h2.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-kafka</artifactId>
+            <version>${testcontainers.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-postgresql</artifactId>
+            <version>${testcontainers.version}</version>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 
     <dependencyManagement>
@@ -309,8 +340,6 @@
                 <artifactId>maven-dependency-plugin</artifactId>
                 <configuration>
                     <usedDependencies>
-                        <!-- JDBC-драйвер: загружается по jdbc:postgresql URL -->
-                        <usedDependency>org.postgresql:postgresql</usedDependency>
                         <!-- слушатель TestNG, подключается через ServiceLoader -->
                         <usedDependency>io.qameta.allure:allure-testng</usedDependency>
                     </usedDependencies>
@@ -319,92 +348,46 @@
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>
+                <version>${maven-compiler-plugin.version}</version>
                 <configuration>
                     <release>21</release>
-                    <!-- Офлайн-тесты фреймворка компилируются только в профиле selftest:
-                         обычная сборка и fat-jar остаются прежними -->
-                    <testExcludes>
-                        <testExclude>ru/vtb/selftest/**</testExclude>
-                    </testExcludes>
+                    <annotationProcessorPaths>
+                        <path>
+                            <groupId>org.projectlombok</groupId>
+                            <artifactId>lombok</artifactId>
+                            <version>${lombok.version}</version>
+                        </path>
+                    </annotationProcessorPaths>
+                </configuration>
+            </plugin>
+            <plugin>
+                <!-- mvn test запускает только офлайн-тесты фреймворка (ru.vtb.selftest): без стенда и без
+                     TestNGListener; тесты со стенда — только через TestsRunner (fat-jar).
+                     Тесты, которым нужен Docker, пропускаются (SkipException), если Docker недоступен. -->
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <version>${maven-surefire-plugin.version}</version>
+                <configuration>
+                    <includes>
+                        <include>ru/vtb/selftest/**/*Test.java</include>
+                    </includes>
+                    <systemPropertyVariables>
+                        <cenv>test</cenv>
+                        <selftest.registry>${selftest.registry}</selftest.registry>
+                    </systemPropertyVariables>
+                    <environmentVariables>
+                        <TESTCONTAINERS_IMAGE_SUBSTITUTOR>ru.vtb.selftest.support.RegistryImageNameSubstitutor</TESTCONTAINERS_IMAGE_SUBSTITUTOR>
+                    </environmentVariables>
                 </configuration>
             </plugin>
         </plugins>
     </build>
 
     <profiles>
-        <!-- Офлайн-тесты фреймворка: mvn -q test -Pselftest
-             Запускаются только тесты из ru.vtb.selftest, без TestNGListener и без обращений к стенду.
-             Тесты, которым нужен Docker, пропускаются (SkipException), если Docker недоступен.
-             Префикс реестра образов: -Dselftest.registry=registry.example.com (по умолчанию Docker Hub). -->
         <profile>
+            <!-- Пустой: оставлен для совместимости со старыми командами "mvn test -Pselftest" —
+                 selftest теперь запускается обычным "mvn test" -->
             <id>selftest</id>
-            <properties>
-                <selftest.registry/>
-            </properties>
-            <dependencies>
-                <dependency>
-                    <groupId>org.testcontainers</groupId>
-                    <artifactId>testcontainers</artifactId>
-                    <version>${testcontainers.version}</version>
-                    <scope>test</scope>
-                </dependency>
-                <dependency>
-                    <groupId>com.h2database</groupId>
-                    <artifactId>h2</artifactId>
-                    <version>${h2.version}</version>
-                    <scope>test</scope>
-                </dependency>
-                <dependency>
-                    <groupId>org.testcontainers</groupId>
-                    <artifactId>testcontainers-kafka</artifactId>
-                    <version>${testcontainers.version}</version>
-                    <scope>test</scope>
-                </dependency>
-                <dependency>
-                    <groupId>org.testcontainers</groupId>
-                    <artifactId>testcontainers-postgresql</artifactId>
-                    <version>${testcontainers.version}</version>
-                    <scope>test</scope>
-                </dependency>
-            </dependencies>
-            <build>
-                <plugins>
-                    <plugin>
-                        <!-- в selftest postgresql импортируется (PGSimpleDataSource) — помечать его не нужно -->
-                        <groupId>org.apache.maven.plugins</groupId>
-                        <artifactId>maven-dependency-plugin</artifactId>
-                        <configuration>
-                            <usedDependencies combine.self="override">
-                                <usedDependency>io.qameta.allure:allure-testng</usedDependency>
-                            </usedDependencies>
-                        </configuration>
-                    </plugin>
-                    <plugin>
-                        <groupId>org.apache.maven.plugins</groupId>
-                        <artifactId>maven-compiler-plugin</artifactId>
-                        <configuration>
-                            <testExcludes combine.self="override"/>
-                        </configuration>
-                    </plugin>
-                    <plugin>
-                        <groupId>org.apache.maven.plugins</groupId>
-                        <artifactId>maven-surefire-plugin</artifactId>
-                        <version>3.2.5</version>
-                        <configuration>
-                            <includes>
-                                <include>ru/vtb/selftest/**/*Test.java</include>
-                            </includes>
-                            <systemPropertyVariables>
-                                <cenv>test</cenv>
-                                <selftest.registry>${selftest.registry}</selftest.registry>
-                            </systemPropertyVariables>
-                            <environmentVariables>
-                                <TESTCONTAINERS_IMAGE_SUBSTITUTOR>ru.vtb.selftest.support.RegistryImageNameSubstitutor</TESTCONTAINERS_IMAGE_SUBSTITUTOR>
-                            </environmentVariables>
-                        </configuration>
-                    </plugin>
-                </plugins>
-            </build>
         </profile>
     </profiles>
 

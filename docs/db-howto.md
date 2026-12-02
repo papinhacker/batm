@@ -130,7 +130,7 @@ java -Dcenv=test -Ddb.validate=true -jar auto-testing-1.0-fat-tests.jar TestXML/
 ## 5. Офлайн-проверка каркаса
 
 ```bash
-mvn -q test -Pselftest
+mvn -q test
 ```
 
 Пакет `ru.vtb.selftest.db`:
