@@ -4,7 +4,7 @@ import org.testng.annotations.DataProvider;
 
 import java.util.Map;
 
-import static ru.vtb.core.data.static_data.Bin.*;
+import static ru.vtb.b2l.Bin.*;
 import static ru.vtb.core.data.static_data.MapsKeysConstants.*;
 import static ru.vtb.core.data.static_data.MapsValuesConstants.*;
 

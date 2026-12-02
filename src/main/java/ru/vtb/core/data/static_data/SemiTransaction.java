@@ -3,6 +3,8 @@ package ru.vtb.core.data.static_data;
 import lombok.Builder;
 import lombok.Data;
 import org.jetbrains.annotations.NotNull;
+import ru.vtb.b2l.B2LMask;
+import ru.vtb.b2l.Bin;
 import ru.vtb.core.models.kafka.batm_acc_route_s3_in_batm_trans_agr_data.BatmAccRouteS3InBatmTransAgrDataRootMessage;
 import ru.vtb.core.models.kafka.batm_clearing_out_batm_trans_data.BatmClearingOutBatmTransAgrDataRootMessage;
 import ru.vtb.core.utils.CommonHelper;

@@ -9,7 +9,7 @@ import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
-import ru.vtb.core.data.static_data.B2LMask;
+import ru.vtb.b2l.B2LMask;
 import ru.vtb.core.utils.B2LHelper;
 
 import java.util.HashSet;

@@ -1,7 +1,7 @@
 package ru.vtb.core.utils;
 
-import ru.vtb.core.data.static_data.B2LMask;
-import ru.vtb.core.data.static_data.dto.TransactionDto;
+import ru.vtb.b2l.B2LMask;
+import ru.vtb.b2l.TransactionDto;
 import ru.vtb.core.models.common.CommonModelHelper;
 import ru.vtb.core.models.kafka.batm_clearing_out_batm_trans_data.BatmClearingOutBatmTransAgrDataRootMessage;
 import ru.vtb.core.models.kafka.batm_clearing_out_batm_trans_data.TransactionsItem;
@@ -136,7 +136,7 @@ public class UfxHelper {
                 .currency(sc ? scCurrency : dto.getDestinationCurrencyCode())
                 .amount(CommonHelper.formatDouble(Double.parseDouble(sc ? scAmount : dto.getDestinationAmount()) / 100))
                 .amountFee(fee != null && !fee.matches("0+") ? Double.parseDouble(dto.getSurchargeAmount()) / 100 : null)
-                .atmMigration(TransactionDto.FL_TO_JSON_M_T_TERMINALS.contains(dto.getTerminalID().trim()) && (fileMask.equals(B2LMask._298cto)) ? true : null)
+                .atmMigration(B2LContext.flToJsonTerminals(true).contains(dto.getTerminalID().trim()) && (fileMask.equals(B2LMask._298cto)) ? true : null)
                 .build();
     }
 }
