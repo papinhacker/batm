@@ -28,7 +28,7 @@ public class BatmZodTests extends BaseAPIState {
     // НЕРАБОЧИЙ: два сообщения SUTP_EVENTS по одному requestId должны различаться статусом, а тест ищет оба
     // только по requestId и полагается на удаление найденного сообщения из хранилища (см. docs/kafka-design.md)
     @Ignore
-    @Test(groups = {Groups.BATM_ZOD}, description = "Проверка обработки сообщения о выгрузке в Агрегатор")
+    @Test(groups = {Groups.BATM_ZOD, Groups.SERIAL}, description = "Проверка обработки сообщения о выгрузке в Агрегатор")
     @TmsLink("BATM-257")
     public void testBATM257() {
         var sutpToBatmMsg = SutpToBatmRootMessageGenerator.generate();
@@ -58,42 +58,52 @@ public class BatmZodTests extends BaseAPIState {
         softAssertAll();
     }
 
-    @Test(groups = {Groups.BATM_ZOD}, description = "Проверка успешного ЗОД в batm_transactions_agr")
+    @Test(groups = {Groups.BATM_ZOD, Groups.SERIAL}, description = "Проверка успешного ЗОД в batm_transactions_agr")
     @TmsLink("BATM-351")
     public void testBATM351() {
-        String currDay = CommonHelper.getCurrentDateInFormat("yyyy-MM-dd");
-        DBHelper.TransAgrSrv.setCurrentBankDate(currDay);
-        var sutpToBatmMsg = SutpToBatmRootMessage.builder()
-                .requestId(CommonModelHelper.generateRandomMessageId())
-                .eventName("BATM-SwitchDay")
-                .eventDate(CommonHelper.getCurrentDateInFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'"))
-                .description("Переключение операционного дня")
-                .operdayDate(currDay)
-                .branchCode("00000")
-                .systemCode("2093")
-                .systemName("СУТП ЗОД")
-                .build();
-        KafkaHelper.sendMessage(SUTP_TO_BATM, sutpToBatmMsg, false);
-        String transparentId = sutpToBatmMsg.getRequestId();
+        // общее состояние стенда (бизнес-дата) — исходное значение восстанавливается в finally; тест в группе serial.
+        // Восстановление откатывает и переключение даты, сделанное сервисом по BATM-SwitchDay.
+        String originalBankDate = DBHelper.TransAgrSrv.getCurrentBankDate();
+        if (originalBankDate == null || originalBankDate.isBlank() || "null".equals(originalBankDate)) {
+            throw new IllegalStateException("Не прочитана исходная бизнес-дата batm_transactions_agr_srv: тест не меняет состояние стенда");
+        }
+        try {
+            String currDay = CommonHelper.getCurrentDateInFormat("yyyy-MM-dd");
+            DBHelper.TransAgrSrv.setCurrentBankDate(currDay);
+            var sutpToBatmMsg = SutpToBatmRootMessage.builder()
+                    .requestId(CommonModelHelper.generateRandomMessageId())
+                    .eventName("BATM-SwitchDay")
+                    .eventDate(CommonHelper.getCurrentDateInFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'"))
+                    .description("Переключение операционного дня")
+                    .operdayDate(currDay)
+                    .branchCode("00000")
+                    .systemCode("2093")
+                    .systemName("СУТП ЗОД")
+                    .build();
+            KafkaHelper.sendMessage(SUTP_TO_BATM, sutpToBatmMsg, false);
+            String transparentId = sutpToBatmMsg.getRequestId();
 
-        KafkaHelper.awaitRaw(BATM_ZOD_OUT_BATM_TRANS_AGR_ZOD, KafkaConditions.containsAll(transparentId), Duration.ofSeconds(long_timeout));
+            KafkaHelper.awaitRaw(BATM_ZOD_OUT_BATM_TRANS_AGR_ZOD, KafkaConditions.containsAll(transparentId), Duration.ofSeconds(long_timeout));
 
-        softAssertEquals(
-                DBHelper.TransAgrSrv.getCurrentBankDate(),
-                new SimpleDateFormat("yyyy-MM-dd").format(new DateTime().plusDays(1).toDate()),
-                "error");
+            softAssertEquals(
+                    DBHelper.TransAgrSrv.getCurrentBankDate(),
+                    new SimpleDateFormat("yyyy-MM-dd").format(new DateTime().plusDays(1).toDate()),
+                    "error");
 
-        softAssertEquals(
-                JsonPath.from(KafkaHelper.awaitRaw(BATM_ZOD_IN_BATM_TRANS_AGR_ZOD_RESULT, KafkaConditions.containsAll(transparentId), Duration.ofSeconds(timeout))).getString("statusLoad"),
-                "SUCCESS",
-                "error2");
+            softAssertEquals(
+                    JsonPath.from(KafkaHelper.awaitRaw(BATM_ZOD_IN_BATM_TRANS_AGR_ZOD_RESULT, KafkaConditions.containsAll(transparentId), Duration.ofSeconds(timeout))).getString("statusLoad"),
+                    "SUCCESS",
+                    "error2");
 
-        softAssertEquals(
-                DBHelper.Zod.getSutpRequestData(transparentId).get("status").toString(),
-                "SUCCESS",
-                "err3");
+            softAssertEquals(
+                    DBHelper.Zod.getSutpRequestData(transparentId).get("status").toString(),
+                    "SUCCESS",
+                    "err3");
 
-        softAssertAll();
+            softAssertAll();
+        } finally {
+            DBHelper.TransAgrSrv.setCurrentBankDate(originalBankDate);
+        }
     }
 
 }

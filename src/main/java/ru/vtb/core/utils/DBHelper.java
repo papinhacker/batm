@@ -448,6 +448,37 @@ public class DBHelper {
             return batmClearing.queryFirstField(query);
         }
 
+        /**
+         * @return строка zod_management (sending_message_zod, time_start) как есть, NULL сохраняется — для восстановления
+         */
+        public static Map<String, Object> getZodManagement() {
+            String query = """
+                    select sending_message_zod, time_start
+                    from zod_management zm
+                    """;
+            return first(batmClearing, batmClearing.query(query), "zod_management");
+        }
+
+        /**
+         * Восстанавливает zod_management значениями из {@link #getZodManagement()} (null — NULL в колонке).
+         */
+        public static void restoreZodManagement(Object sendingMessageZod, Object timeStart) {
+            List<Object> params = new ArrayList<>();
+            String sendingSql = sendingMessageZod == null ? "null" : "?";
+            if (sendingMessageZod != null) {
+                params.add(String.valueOf(sendingMessageZod));
+            }
+            String timeStartSql = timeStart == null ? "null" : "?";
+            if (timeStart != null) {
+                params.add(String.valueOf(timeStart));
+            }
+            String query = """
+                    update zod_management
+                    set sending_message_zod = %s, time_start = %s
+                    """.formatted(sendingSql, timeStartSql);
+            batmClearing.executeUpdate(query, params.toArray());
+        }
+
         public static Map<String, Object> getDataOfClearingTransactions(String authCode, String rrn) {
             String query = """
                     select *
