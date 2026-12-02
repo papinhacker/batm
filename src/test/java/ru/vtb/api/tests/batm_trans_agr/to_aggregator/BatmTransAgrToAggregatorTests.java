@@ -4,7 +4,8 @@ import io.qameta.allure.TmsLink;
 import org.testng.annotations.Test;
 import ru.vtb.core.common.Groups;
 import ru.vtb.api.tests.batm_trans_agr.TransAgrSteps;
-import ru.vtb.core.data.static_data.dto.TransactionDto;
+import ru.vtb.b2l.TransactionDto;
+import ru.vtb.core.utils.B2LContext;
 import ru.vtb.core.utils.B2LHelper;
 import ru.vtb.core.utils.CommonHelper;
 import ru.vtb.core.utils.DBHelper;
@@ -13,11 +14,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-import static ru.vtb.core.data.static_data.B2LMask.*;
-import static ru.vtb.core.data.static_data.Bin.*;
+import static ru.vtb.b2l.B2LMask.*;
+import static ru.vtb.b2l.Bin.*;
 import static ru.vtb.core.data.static_data.MapsKeysConstants.ACCOUNT_NUMBER;
 import static ru.vtb.core.data.static_data.MapsKeysConstants.TERMINAL_ID;
-import static ru.vtb.core.data.static_data.dto.TransactionDto.CORP_TO_JSON_M_F_TERMINALS;
 
 public class BatmTransAgrToAggregatorTests extends TransAgrSteps {
 
@@ -153,7 +153,7 @@ public class BatmTransAgrToAggregatorTests extends TransAgrSteps {
     public void testBATM477() {
         String b2lFilename = B2LHelper.generateBase2LikeFileName(CORP_038ctd);
         List<TransactionDto> trans = new ArrayList<>();
-        String terminalId = CommonHelper.getRandomFromList(DBHelper.TransAgr.get20208AtmIds(CORP_TO_JSON_M_F_TERMINALS));
+        String terminalId = CommonHelper.getRandomFromList(DBHelper.TransAgr.get20208AtmIds(B2LContext.corpToJsonTerminals(false)));
         trans.add(B2LHelper.getNewCashInTransactionReference(Map.of(
                 ACCOUNT_NUMBER, VISA_VTB.genRandAccNum(),
                 TERMINAL_ID, terminalId)));

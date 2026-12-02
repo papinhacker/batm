@@ -5,7 +5,7 @@ import ru.vtb.api.common.utils.DbRowComparison;
 import ru.vtb.api.common.utils.KafkaConditions;
 import ru.vtb.api.state.BaseAPIState;
 import ru.vtb.core.data.static_data.SemiTransaction;
-import ru.vtb.core.data.static_data.dto.TransactionDto;
+import ru.vtb.b2l.TransactionDto;
 import ru.vtb.core.models.kafka.batm_acc_route_s3_in_batm_trans_agr_data.BatmAccRouteS3InBatmTransAgrDataRootMessage;
 import ru.vtb.core.models.kafka.batm_clearing_out_batm_trans_data.BatmClearingOutBatmTransAgrDataRootMessage;
 import ru.vtb.core.models.kafka.batm_clearing_out_batm_trans_data.TransactionsItem;

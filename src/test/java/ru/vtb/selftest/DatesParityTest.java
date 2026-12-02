@@ -6,7 +6,7 @@ import org.testng.annotations.Test;
 import ru.vtb.api.tests.batm_acc.BatmAccTests;
 import ru.vtb.api.tests.batm_zod.BatmZodTests;
 import ru.vtb.api.tests.single_thread.BatmClearingSingleThreadTests;
-import ru.vtb.core.data.static_data.dto.TransactionDates;
+import ru.vtb.b2l.TransactionDto;
 import ru.vtb.core.utils.CommonHelper;
 import ru.vtb.core.utils.Dates;
 
@@ -99,7 +99,7 @@ public class DatesParityTest {
         assertEquals(BatmClearingSingleThreadTests.sendingMessageZodYesterday(now), expected[k++], "BATM-283: -1 день");
         assertEquals(BatmClearingSingleThreadTests.timeStartIn10Seconds(now), expected[k++], "BATM-283: -3 часа +10 секунд");
         for (int months : new int[]{1, 11, 98}) {
-            assertEquals(TransactionDates.cardExpirationDate(now, months), expected[k++], "срок карты +" + months + " мес.");
+            assertEquals(TransactionDto.cardExpirationDate(now, months), expected[k++], "срок карты +" + months + " мес.");
         }
     }
 

@@ -13,7 +13,7 @@ import ru.vtb.core.common.Groups;
 import ru.vtb.api.state.BaseAPIState;
 import ru.vtb.core.common.Log;
 import ru.vtb.core.data.static_data.KafkaTopic;
-import ru.vtb.core.data.static_data.dto.TransactionDto;
+import ru.vtb.b2l.TransactionDto;
 import ru.vtb.core.models.kafka.batm_trans_out_batm_dp_inst.BatmTransOutBatmDpInstRootMessage;
 import ru.vtb.core.models.kafka.batm_trans_out_batm_dp_trans.BatmTransOutBatmDptransRootMessage;
 import ru.vtb.core.utils.B2LHelper;
@@ -35,7 +35,7 @@ import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 import static org.apache.commons.lang3.StringUtils.isNotBlank;
-import static ru.vtb.core.data.static_data.B2LMask._298cto;
+import static ru.vtb.b2l.B2LMask._298cto;
 import static ru.vtb.core.data.static_data.KafkaTopic.*;
 import static ru.vtb.core.data.static_data.MapsKeysConstants.TERMINAL_ID;
 import static ru.vtb.core.data.static_data.S3Constants.BATM_OUTPUT;

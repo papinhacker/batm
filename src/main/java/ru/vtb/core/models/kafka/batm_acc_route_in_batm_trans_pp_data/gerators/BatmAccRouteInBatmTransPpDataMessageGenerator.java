@@ -1,6 +1,6 @@
 package ru.vtb.core.models.kafka.batm_acc_route_in_batm_trans_pp_data.gerators;
 
-import ru.vtb.core.data.static_data.B2LMask;
+import ru.vtb.b2l.B2LMask;
 import ru.vtb.core.data.static_data.SemiTransaction;
 import ru.vtb.core.models.kafka.batm_acc_route_in_batm_trans_pp_data.BatmAccRouteInBatmTransPpDataRootMessage;
 import ru.vtb.core.models.kafka.batm_acc_route_in_batm_trans_pp_data.Credit;

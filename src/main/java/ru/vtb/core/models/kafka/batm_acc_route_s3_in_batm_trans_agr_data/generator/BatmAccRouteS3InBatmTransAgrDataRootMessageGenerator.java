@@ -1,7 +1,7 @@
 package ru.vtb.core.models.kafka.batm_acc_route_s3_in_batm_trans_agr_data.generator;
 
 import org.apache.commons.lang3.RandomStringUtils;
-import ru.vtb.core.data.static_data.Bin;
+import ru.vtb.b2l.Bin;
 import ru.vtb.core.data.static_data.MapsKeysConstants;
 import ru.vtb.core.models.common.CommonModelHelper;
 import ru.vtb.core.models.kafka.batm_acc_route_s3_in_batm_trans_agr_data.BatmAccRouteS3InBatmTransAgrDataRootMessage;

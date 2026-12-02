@@ -23,6 +23,8 @@
         <allure.version>2.35.2</allure.version>
         <allure-maven.version>2.10.0</allure-maven.version>
         <apache.commons.version>3.20.0</apache.commons.version>
+        <!-- генерация и разбор B2L-файлов: https://github.com/papinhacker/b2llib (публикуется в зеркало sfera) -->
+        <b2llib.version>1.0.0</b2llib.version>
         <apache.commons-compress.version>1.28.0</apache.commons-compress.version>
         <jackson.version>2.22.0</jackson.version>
         <restassured.version>6.0.0</restassured.version>
@@ -62,6 +64,11 @@
             <artifactId>allure-rest-assured</artifactId>
             <version>${allure.version}</version>
             <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>ru.vtb</groupId>
+            <artifactId>b2llib</artifactId>
+            <version>${b2llib.version}</version>
         </dependency>
         <dependency>
             <groupId>org.apache.commons</groupId>

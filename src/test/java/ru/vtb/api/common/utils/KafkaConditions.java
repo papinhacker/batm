@@ -2,7 +2,7 @@ package ru.vtb.api.common.utils;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import ru.vtb.core.data.static_data.dto.TransactionDto;
+import ru.vtb.b2l.TransactionDto;
 import ru.vtb.core.models.kafka.batm_clearing_out_batm_trans_data.BatmClearingOutBatmTransAgrDataRootMessage;
 import ru.vtb.core.models.kafka.batm_clearing_out_batm_trans_data.TransactionsItem;
 import ru.vtb.core.common.JsonMappers;

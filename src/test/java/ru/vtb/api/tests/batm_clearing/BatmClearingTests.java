@@ -7,7 +7,7 @@ import org.testng.annotations.Test;
 import ru.vtb.core.common.Groups;
 import ru.vtb.api.state.BaseAPIState;
 import ru.vtb.core.common.Log;
-import ru.vtb.core.data.static_data.dto.TransactionDto;
+import ru.vtb.b2l.TransactionDto;
 import ru.vtb.core.models.kafka.batm_clearing_in_batm_devices_atm.BatmClearingInBatmDevicesAtmRootMessage;
 import ru.vtb.core.models.kafka.batm_clearing_out_batm_trans_data.BatmClearingOutBatmTransAgrDataRootMessage;
 import ru.vtb.core.models.kafka.batm_clearing_out_batm_trans_data.TransactionsItem;
@@ -23,7 +23,7 @@ import ru.vtb.api.common.utils.KafkaConditions;
 import java.time.Duration;
 import ru.vtb.core.utils.kafka.Described;
 
-import static ru.vtb.core.data.static_data.B2LMask.*;
+import static ru.vtb.b2l.B2LMask.*;
 import static ru.vtb.core.data.static_data.KafkaTopic.*;
 import static ru.vtb.core.data.static_data.MapsKeysConstants.*;
 import static ru.vtb.core.data.static_data.S3Constants.BATM_OUTPUT;
