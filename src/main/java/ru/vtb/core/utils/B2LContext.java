@@ -17,8 +17,8 @@ import static ru.vtb.core.data.static_data.MapsKeysConstants.*;
  * <ul>
  *     <li>дата транзакции — опердень сервиса trans-agr-srv, читается при каждой генерации;</li>
  *     <li>терминалы — из БД клиринга, каждый список читается один раз за прогон при первом обращении;</li>
- *     <li>часы — {@link Dates#clock()}; карта — внутренних платёжных систем ВТБ; мерчант — "Open Bank", город —
- *     случайный (Datafaker).</li>
+ *     <li>терминал по умолчанию — тип {@code FL_TO_JSON_M_T};</li>
+ *     <li>часы — {@link Dates#clock()}; карта — внутренних платёжных систем ВТБ.</li>
  * </ul>
  */
 public final class B2LContext {
@@ -37,9 +37,7 @@ public final class B2LContext {
                 () -> LocalDate.parse(CommonHelper.parseDateFromPatternToAnotherPattern("yyyy-MM-dd", "yyyyMMdd",
                         DBHelper.TransAgrSrv.getCurrentBankDate()), DateTimeFormatter.BASIC_ISO_DATE),
                 Bin::genRandAccNumWithOnlyVtbBin,
-                () -> CommonHelper.usFaker.address().cityName(),
-                "Open Bank",
-                () -> CommonHelper.getRandomFromList(flToJsonTerminals(true)),
+                FL_TO_JSON_M_T,
                 B2LContext::terminalsByType);
     }
 
