@@ -677,6 +677,18 @@ public class DBHelper {
             return first(batmAcc, batmAcc.awaitRows(query, Duration.ofSeconds(TIMEOUT), accNum, atmId), "account_number=" + accNum + ", atm_id=" + atmId);
         }
 
+        /**
+         * @return все записи active_accounts устройства atmId на момент вызова (без ожидания)
+         */
+        public static List<Map<String, Object>> getAccountsDataFromBatmAcc(String atmId) {
+            String query = """
+                    select *
+                    from active_accounts
+                    where atm_id = ?
+                    """;
+            return batmAcc.query(query, atmId);
+        }
+
         public static Map<String, Object> getAccountHistoryDataFromBatmAcc(String accNum, String atmId) {
             String query = """
                     select *

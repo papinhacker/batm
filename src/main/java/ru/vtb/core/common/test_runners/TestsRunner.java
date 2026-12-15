@@ -1,13 +1,11 @@
 package ru.vtb.core.common.test_runners;
 
 import org.testng.TestNG;
-import org.testng.xml.Parser;
 import org.testng.xml.XmlSuite;
 import ru.vtb.core.common.listeners.TestNGListener;
 import ru.vtb.core.utils.TestRunnerUtils;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -19,9 +17,9 @@ import java.util.List;
  * java -Dcenv=test -DdepLog=&lt;лог деплоя&gt;     -jar auto-testing-1.0-fat-tests.jar   тесты развёрнутых сервисов
  * java -Dcenv=test -Dservices=batm-acc,batm-bin -jar auto-testing-1.0-fat-tests.jar   тесты сервисов (= групп)
  * java -Dcenv=test -Dtests=BATM-242,BATM-283   -jar auto-testing-1.0-fat-tests.jar   тесты по @TmsLink
- * java -Dcenv=test -jar auto-testing-1.0-fat-tests.jar TestXML/API/batm_acc/BatmAcc.xml   XML (переходный период)
  * </pre>
- * Для -DdepLog/-Dservices/-Dtests строятся два сьюта в одном запуске TestNG (один отчёт Allure, один код возврата):
+ * Аргументы командной строки не принимаются (запуск по XML-сьюту удалён).
+ * Строятся два сьюта в одном запуске TestNG (один отчёт Allure, один код возврата):
  * параллельный (parallel=methods, -DthreadCount) из тестов без группы serial, затем последовательный из serial.
  * Kafka и прочие общие ресурсы стартуют один раз на запуск ({@link RunLifecycle}).
  * {@code -DdryRun=true} — напечатать сьюты (XML) и выйти, ничего не запуская.
@@ -41,7 +39,6 @@ public class TestsRunner {
               -DdepLog=<файл лога деплоя>      тесты сервисов из строк "Application <имя> is ready and available"
               -Dservices=batm-acc,batm-bin     тесты сервисов (групп)
               -Dtests=BATM-242,BATM-283        тесты по @TmsLink
-              <путь к XML-сьюту> (первый аргумент) — старый режим
             Пример: java -Dcenv=test -Dservices=batm-acc -jar auto-testing-1.0-fat-tests.jar
             -DdryRun=true — только напечатать сьюты.""";
 
@@ -61,12 +58,7 @@ public class TestsRunner {
         TestRunnerUtils.unpackResources();
 
         TestNG testNG = new TestNG();
-        if (plan.xmlPath() != null) {
-            // старый режим — как раньше: TestNG сам читает XML
-            testNG.setTestSuites(List.of(plan.xmlPath()));
-        } else {
-            testNG.setXmlSuites(plan.suites());
-        }
+        testNG.setXmlSuites(plan.suites());
         RunLifecycle.run(testNG, RunLifecycle.Hooks.DEFAULT);
         // System.exit нужен для кода возврата: при обычном выходе из main JVM всегда завершается с кодом 0.
         // getStatus(): 0 — всё прошло; иначе битовая маска TestNG (1 — падения, 2 — пропуски, 8 — тестов не найдено).
@@ -74,32 +66,31 @@ public class TestsRunner {
     }
 
     /**
-     * Что запускать: построенные сьюты или (старый режим) путь к XML и его разобранные сьюты (для dryRun).
+     * Что запускать: построенные сьюты.
      */
-    public record Plan(List<XmlSuite> suites, String xmlPath) {
+    public record Plan(List<XmlSuite> suites) {
     }
 
     /**
      * @return план запуска по режиму из -D свойств и аргументов
-     * @throws IllegalArgumentException не задан режим, задано несколько, или выбор тестов невозможен
+     * @throws IllegalArgumentException переданы аргументы, не задан режим, задано несколько, или выбор тестов невозможен
      */
     public static Plan plan(String[] args) {
+        if (args.length > 0) {
+            throw new IllegalArgumentException("Аргументы не принимаются (запуск по XML-сьюту удалён): "
+                    + List.of(args) + ".\n" + USAGE);
+        }
         String depLog = property("depLog");
         String services = property("services");
         String tests = property("tests");
-        String xml = args.length > 0 && args[0] != null && !args[0].isBlank() ? args[0] : null;
 
         List<String> modes = new ArrayList<>();
         if (depLog != null) modes.add("-DdepLog");
         if (services != null) modes.add("-Dservices");
         if (tests != null) modes.add("-Dtests");
-        if (xml != null) modes.add("путь к XML");
         if (modes.size() != 1) {
             throw new IllegalArgumentException((modes.isEmpty() ? "Не задан режим запуска." : "Режимы взаимоисключающие, заданы: " + modes + ".")
                     + "\n" + USAGE);
-        }
-        if (xml != null) {
-            return new Plan(parseXml(xml), xml);
         }
         TestCatalog catalog = TestCatalog.scan();
         TestSelection selection;
@@ -110,7 +101,7 @@ public class TestsRunner {
         } else {
             selection = TestSelection.fromTmsLinks(catalog, tests);
         }
-        return new Plan(selection.toSuites(TestNGListener.parseThreadCount(System.getProperty("threadCount"))), null);
+        return new Plan(selection.toSuites(TestNGListener.parseThreadCount(System.getProperty("threadCount"))));
     }
 
     private static String property(String name) {
@@ -123,17 +114,6 @@ public class TestsRunner {
             return Files.readAllLines(Path.of(file));
         } catch (IOException e) {
             throw new IllegalArgumentException("Не удалось прочитать лог деплоя '%s': %s".formatted(file, e.getMessage()), e);
-        }
-    }
-
-    private static List<XmlSuite> parseXml(String path) {
-        if (!Files.isRegularFile(Path.of(path))) {
-            throw new IllegalArgumentException("XML-сьют '%s' не найден".formatted(path));
-        }
-        try {
-            return new Parser(path).parseToList();
-        } catch (IOException e) {
-            throw new UncheckedIOException("Не удалось прочитать XML-сьют '%s': %s".formatted(path, e.getMessage()), e);
         }
     }
 }
