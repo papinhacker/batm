@@ -26,4 +26,8 @@ public class BatmOutSiorusInstructionRootMessage {
 
     @JsonProperty("transactionId")
     private String transactionId;
+
+    /** текст ошибки при sendingStatus = false */
+    @JsonProperty("errorMsg")
+    private String errorMsg;
 }

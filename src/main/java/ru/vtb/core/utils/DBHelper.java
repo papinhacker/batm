@@ -1023,6 +1023,48 @@ public class DBHelper {
             return CommonHelper.getRandomFromList(getFirstColumnResults(batmOperSior.query(query)));
         }
 
+        /**
+         * @return credit_product_reg_id успешной операции с регистром получателя типа registerTypeKt
+         */
+        public static String getValidCreditProductRegId(String registerTypeKt) {
+            String query = """
+                    select distinct credit_product_reg_id
+                    from operation
+                    where status = 'SUCCESS'
+                    and credit_product_reg_id notnull
+                    and register_type_kt = ?
+                    """;
+            return CommonHelper.getRandomFromList(getFirstColumnResults(batmOperSior.query(query, registerTypeKt)));
+        }
+
+        /**
+         * @return financial_transaction операции msgId, дождавшись статуса status
+         */
+        public static Map<String, Object> awaitFinancialTransactionStatus(String msgId, String status, long timeoutSec) {
+            String query = """
+                    select ft.sent_to_dp, ft.status, ft.updated, ft.id
+                    from operation o
+                    inner join financial_transaction ft on o.financial_transaction_id = ft.id
+                    where o.message_id = ? and ft.status = ?
+                    """;
+            return first(batmOperSior, batmOperSior.awaitRows(query, Duration.ofSeconds(timeoutSec), msgId, status),
+                    "o.message_id=" + msgId + ", financial_transaction.status=" + status);
+        }
+
+        /**
+         * @return financial_instruction операции msgId, дождавшись статуса status
+         */
+        public static Map<String, Object> awaitFinancialInstructionStatus(String msgId, String status, long timeoutSec) {
+            String query = """
+                    select fi.sent_to_dp, fi.status, fi.updated, fi.id
+                    from operation o
+                    inner join financial_instruction fi on o.financial_instruction_id = fi.id
+                    where o.message_id = ? and fi.status = ?
+                    """;
+            return first(batmOperSior, batmOperSior.awaitRows(query, Duration.ofSeconds(timeoutSec), msgId, status),
+                    "o.message_id=" + msgId + ", financial_instruction.status=" + status);
+        }
+
         public static Map<String, Object> getFinancialTransactionData(String msgId) {
             String query = """
                     select ft.sent_to_dp, ft.status, ft.updated, ft.id
