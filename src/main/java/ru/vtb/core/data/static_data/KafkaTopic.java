@@ -25,6 +25,12 @@ import ru.vtb.core.models.kafka.batm_sior_product_out_batm_acc_new.BatmSiorProdu
 import ru.vtb.core.models.kafka.batm_trans_out_batm_dp_inst.BatmTransOutBatmDpInstRootMessage;
 import ru.vtb.core.models.kafka.batm_trans_out_batm_dp_trans.BatmTransOutBatmDptransRootMessage;
 import ru.vtb.core.models.kafka.batm_zod_in_batm_acc_route_s3_load_result.BatmZodInBatmAccRouteS3LoadResultRootMessage;
+import ru.vtb.core.models.kafka.batm_zod_in_batm_clearing_clearing_day.BatmZodInBatmClearingClearingDayRootMessage;
+import ru.vtb.core.models.kafka.batm_zod_in_batm_trans_agr_zod_result.BatmZodInBatmTransAgrZodResultRootMessage;
+import ru.vtb.core.models.kafka.batm_zod_oper_day.ZodCheckDayBlockResultMessage;
+import ru.vtb.core.models.kafka.batm_zod_oper_day.ZodOperDayRequestMessage;
+import ru.vtb.core.models.kafka.batm_zod_oper_day.ZodTransControlResultMessage;
+import ru.vtb.core.models.kafka.batm_zod_out_batm_trans_agr_zod.BatmZodOutBatmTransAgrZodRootMessage;
 import ru.vtb.core.models.kafka.batm_zod_out_batm_acc_route_s3_event.BatmZodOutBatmAccRouteS3EventRootMessage;
 import ru.vtb.core.models.kafka.sutp_events.SutpEventsRootMessage;
 import ru.vtb.core.models.kafka.sutp_to_batm.SutpToBatmRootMessage;
@@ -52,8 +58,18 @@ public enum KafkaTopic {
     BATM_ZOD_IN_BATM_ACC_ROUTE_S3_LOAD_RESULT("batm_zod-in-batm_acc_route_s3-load_result", BatmZodInBatmAccRouteS3LoadResultRootMessage.class),
     BATM_ZOD_OUT_EVENT("batm_zod-out_event"),
     BATM_ZOD_OUT_BATM_ACC_ROUTE_S3_EVENT("batm_zod-out-batm_acc_route_s3-event", BatmZodOutBatmAccRouteS3EventRootMessage.class),
-    BATM_ZOD_OUT_BATM_TRANS_AGR_ZOD("batm_zod-out-batm_trans_agr-zod"),
-    BATM_ZOD_IN_BATM_TRANS_AGR_ZOD_RESULT("batm_zod-in-batm_trans_agr-zod_result"),
+    BATM_ZOD_OUT_BATM_TRANS_AGR_ZOD("batm_zod-out-batm_trans_agr-zod", BatmZodOutBatmTransAgrZodRootMessage.class),
+    BATM_ZOD_IN_BATM_TRANS_AGR_ZOD_RESULT("batm_zod-in-batm_trans_agr-zod_result", BatmZodInBatmTransAgrZodResultRootMessage.class),
+    BATM_ZOD_IN_BATM_CLEARING_CLEARING_DAY("batm_zod-in-batm_clearing-clearing_day", BatmZodInBatmClearingClearingDayRootMessage.class),
+    BATM_ZOD_OUT_BATM_TRANSACTIONS_AGR_TRANS_CONTROL("batm_zod-out-batm_transactions_agr-trans_control", ZodOperDayRequestMessage.class),
+    BATM_ZOD_IN_BATM_TRANSACTIONS_AGR_TRANS_CONTROL("batm_zod-in-batm_transactions_agr-trans_control", ZodTransControlResultMessage.class),
+    BATM_ZOD_OUT_BATM_ACC_ROUTE_PP_TRANS_CONTROL("batm_zod-out-batm_acc_route_pp-trans_control", ZodOperDayRequestMessage.class),
+    BATM_ZOD_IN_BATM_ACC_ROUTE_PP_TRANS_CONTROL("batm_zod-in-batm_acc_route_pp-trans_control", ZodTransControlResultMessage.class),
+    BATM_ZOD_OUT_BATM_ACC_ROUTE_S3_TRANS_CONTROL("batm_zod-out-batm_acc_route_s3-trans_control", ZodOperDayRequestMessage.class),
+    BATM_ZOD_IN_BATM_ACC_ROUTE_S3_TRANS_CONTROL("batm_zod-in-batm_acc_route_s3-trans_control", ZodTransControlResultMessage.class),
+    BATM_ZOD_OUT_BATM_TRANSACTIONS_AGR_CHECK_DAY_BLOCK("batm_zod-out-batm_transactions_agr-check_day_block", ZodOperDayRequestMessage.class),
+    BATM_ZOD_IN_BATM_TRANSACTIONS_AGR_CHECK_DAY_BLOCK("batm_zod-in-batm_transactions_agr-check_day_block", ZodCheckDayBlockResultMessage.class),
+    BATM_ZOD_OUT_BATM_OPERATIONS_SIOR_OPER_DAY_BLOCK("batm_zod-out-batm_operations_sior-oper_day_block", ZodOperDayRequestMessage.class),
     BATM_CLEARING_OUT_BATM_TRANS_AGR_DATA("batm_clearing-out-batm_trans_agr-data", BatmClearingOutBatmTransAgrDataRootMessage.class),
     BATM_ACC_IN_BATM_DEVICES_ACC("batm_acc-in-batm_devices-acc", BatmAccInBatmDevicesAccRootMessage.class),
     BATM_ACC_OUT_BATM_TRANS_ACC("batm_acc-out-batm_trans-acc", BatmAccOutBatmTransAccRootMessage.class),

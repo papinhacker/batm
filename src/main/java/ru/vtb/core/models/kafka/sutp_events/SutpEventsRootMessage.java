@@ -17,6 +17,10 @@ public class SutpEventsRootMessage {
     @JsonProperty("messageId")
     private String messageId;
 
+    /** В событиях BATM-LoadClearing-End, -AllOperationsComplete-*, -BlockOD-* вместо messageId */
+    @JsonProperty("requestId")
+    private String requestId;
+
     @JsonProperty("description")
     private String description;
 
