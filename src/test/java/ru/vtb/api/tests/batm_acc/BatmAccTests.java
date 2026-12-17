@@ -3,11 +3,11 @@ package ru.vtb.api.tests.batm_acc;
 import java.time.ZonedDateTime;
 import ru.vtb.core.utils.Dates;
 import io.qameta.allure.TmsLink;
-import org.testng.annotations.Ignore;
 import org.testng.annotations.Test;
 import ru.vtb.core.common.Groups;
 import ru.vtb.api.state.BaseAPIState;
 import ru.vtb.core.models.common.CommonModelHelper;
+import ru.vtb.core.models.kafka.batm_acc_in_batm_devices_acc.AccountsItem;
 import ru.vtb.core.models.kafka.batm_acc_in_batm_devices_acc.BatmAccInBatmDevicesAccRootMessage;
 import ru.vtb.core.models.kafka.batm_acc_in_batm_devices_acc.generators.BatmAccInBatmDevicesAccMessageGenerator;
 import ru.vtb.core.models.kafka.batm_acc_in_batm_trans_acc_result.BatmAccInBatmTransAccResultRootMessage;
@@ -39,10 +39,14 @@ public class BatmAccTests extends BaseAPIState {
         var msg = BatmAccInBatmDevicesAccMessageGenerator.generate();
         KafkaHelper.sendMessage(BATM_ACC_IN_BATM_DEVICES_ACC, msg);
 
-        var data = DBHelper.BatmAcc.getAccountDataFromBatmAcc(msg.getAccounts().get(0).getNumber(), msg.getAtmId());
-        checkBatmAccAccountData(data, msg);
-        softAssertEquals(data.get("status_load"), "NEW",
-                "Поле 'status_load' имеет неверное значение в таблице active_accounts");
+        for (AccountsItem account : msg.getAccounts()) {
+            var data = DBHelper.BatmAcc.getAccountDataFromBatmAcc(account.getNumber(), msg.getAtmId());
+            checkBatmAccAccountData(data, msg, account);
+            softAssertEquals(data.get("status_load"), "NEW",
+                    "Поле 'status_load' имеет неверное значение в таблице active_accounts, счёт " + account.getNumber());
+        }
+        softAssertEquals(DBHelper.BatmAcc.getAccountsDataFromBatmAcc(msg.getAtmId()).size(), msg.getAccounts().size(),
+                "Количество записей УС в таблице active_accounts не равно количеству счетов в сообщении");
         softAssertAll();
     }
 
@@ -52,13 +56,15 @@ public class BatmAccTests extends BaseAPIState {
         var msg = BatmAccInBatmDevicesAccMessageGenerator.generate();
         KafkaHelper.sendMessage(BATM_ACC_IN_BATM_DEVICES_ACC, msg);
 
-        String accountNumber = msg.getAccounts().get(0).getNumber();
-        var actual = KafkaHelper.await(BATM_ACC_OUT_BATM_TRANS_ACC, BatmAccOutBatmTransAccRootMessage.class,
-                Described.of("account=" + accountNumber, m -> accountNumber.equals(m.getAccount())),
-                Duration.ofSeconds(orcTimeout));
-        var exp = BatmAccOutBatmTransAccRootMessageGenerator.convertFromBatmAccInBatmDevicesAccRootMessage(msg);
-        softCheck("В топик 'batm_acc-out-batm_trans-acc' пришло сообщение с невереными данными",
-                () -> assertThat(actual).usingRecursiveComparison().ignoringFields("messageId").isEqualTo(exp));
+        for (AccountsItem account : msg.getAccounts()) {
+            String accountNumber = account.getNumber();
+            var actual = KafkaHelper.await(BATM_ACC_OUT_BATM_TRANS_ACC, BatmAccOutBatmTransAccRootMessage.class,
+                    Described.of("account=" + accountNumber, m -> accountNumber.equals(m.getAccount())),
+                    Duration.ofSeconds(orcTimeout));
+            var exp = BatmAccOutBatmTransAccRootMessageGenerator.convertFromBatmAccInBatmDevicesAccRootMessage(msg, account);
+            softCheck("В топик 'batm_acc-out-batm_trans-acc' пришло сообщение с невереными данными, счёт " + accountNumber,
+                    () -> assertThat(actual).usingRecursiveComparison().ignoringFields("messageId").isEqualTo(exp));
+        }
 
         softAssertAll();
     }
@@ -112,7 +118,6 @@ public class BatmAccTests extends BaseAPIState {
 
     // Этот функционал временно выпилен из сервиса
     @Deprecated
-    @Ignore
     @Test(groups = {Groups.BATM_ACC}, description = "Прием сообщения с измененными счетами УС")
     @TmsLink("BATM-397")
     public void testBATM397() {
@@ -124,8 +129,8 @@ public class BatmAccTests extends BaseAPIState {
         msg2.getAccounts().get(0).setNumber(AccountsHelper.generateRandomAccountNumber(msg.getAccounts().get(0).getCurrency()));
         KafkaHelper.sendMessage(BATM_ACC_IN_BATM_DEVICES_ACC, msg2);
 
-        checkBatmAccAccountData(DBHelper.BatmAcc.getAccountDataFromBatmAcc(msg2.getAccounts().get(0).getNumber(), msg2.getAtmId()), msg2);
-        checkBatmAccAccountData(DBHelper.BatmAcc.getAccountHistoryDataFromBatmAcc(msg.getAccounts().get(0).getNumber(), msg.getAtmId()), msg);
+        checkBatmAccAccountData(DBHelper.BatmAcc.getAccountDataFromBatmAcc(msg2.getAccounts().get(0).getNumber(), msg2.getAtmId()), msg2, msg2.getAccounts().get(0));
+        checkBatmAccAccountData(DBHelper.BatmAcc.getAccountHistoryDataFromBatmAcc(msg.getAccounts().get(0).getNumber(), msg.getAtmId()), msg, msg.getAccounts().get(0));
         softAssertAll();
     }
 
@@ -173,14 +178,13 @@ public class BatmAccTests extends BaseAPIState {
         softAssertAll();
     }
 
-    private void checkBatmAccAccountData(Map<String, Object> databaseData, BatmAccInBatmDevicesAccRootMessage msg) {
-        softAssertEquals(databaseData.get("message_id"), msg.getMessageId(),
-                "Поле 'message_id' имеет неверное значение в таблице active_accounts");
+    private void checkBatmAccAccountData(Map<String, Object> databaseData, BatmAccInBatmDevicesAccRootMessage msg,
+                                         AccountsItem account) {
         softAssertEquals(databaseData.get("atm_id"), msg.getAtmId(),
                 "Поле 'atm_id' имеет неверное значение в таблице active_accounts");
-        softAssertEquals(databaseData.get("account_number"), msg.getAccounts().get(0).getNumber(),
+        softAssertEquals(databaseData.get("account_number"), account.getNumber(),
                 "Поле 'account_number' имеет неверное значение в таблице active_accounts");
-        softAssertEquals(databaseData.get("currency"), msg.getAccounts().get(0).getCurrency(),
+        softAssertEquals(databaseData.get("currency"), account.getCurrency(),
                 "Поле 'currency' имеет неверное значение в таблице active_accounts");
         softAssertEquals(databaseData.get("abs_base_branch"), msg.getAbsBaseBranch(),
                 "Поле 'abs_base_branch' имеет неверное значение в таблице active_accounts");

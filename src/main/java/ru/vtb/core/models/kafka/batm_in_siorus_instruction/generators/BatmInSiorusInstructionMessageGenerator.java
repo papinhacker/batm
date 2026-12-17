@@ -7,6 +7,7 @@ import ru.vtb.core.utils.CommonHelper;
 import ru.vtb.core.utils.DBHelper;
 
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
@@ -89,6 +90,8 @@ public class BatmInSiorusInstructionMessageGenerator {
 
                 .paymentPurpose(dbData.get("payment_purpose").toString())
                 .eventType(dbData.get("event_type").toString())
+                .stornoTransactionId(Objects.toString(dbData.get("storno_transaction_id"), null))
+                .valueDate(Objects.toString(dbData.get("storno_transaction_oper_day"), null))
                 .build();
     }
 }

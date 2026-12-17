@@ -5,9 +5,8 @@ import java.util.List;
 /**
  * Группы TestNG для {@code @Test(groups = ...)}.
  * <p>
- * Сервисная группа — значение атрибута {@code name} сьюта TestXML, в котором тест запускается (имя сервиса);
- * тест из сьютов разных сервисов получает несколько групп. Тесты из сьютов с {@code parallel="none"} —
- * дополнительно {@link #SERIAL}. Офлайн-проверка: ru.vtb.selftest.TestAnnotationsTest.
+ * Сервисная группа — имя сервиса, тесты которого запускаются по {@code -Dservices}; тест нескольких сервисов
+ * получает несколько групп. Однопоточные тесты — дополнительно {@link #SERIAL}. Офлайн-проверка: ru.vtb.selftest.TestAnnotationsTest.
  */
 public final class Groups {
 
@@ -20,10 +19,10 @@ public final class Groups {
     public static final String BATM_OPERATIONS_SIOR = "batm-operations-sior";
     public static final String BATM_TRANSACTIONS_AGR = "batm-transactions-agr";
     public static final String SOLAR_E2E_SUITE = "solar-e2e-suite";
-    /** Тесты BatmZodTests: в сьютах TestXML их нет */
+    /** Тесты BatmZodTests */
     public static final String BATM_ZOD = "batm-zod";
 
-    /** Однопоточные тесты (сьюты с parallel="none") — в дополнение к сервисной группе */
+    /** Однопоточные тесты — в дополнение к сервисной группе */
     public static final String SERIAL = "serial";
 
     /** Все сервисные группы (без {@link #SERIAL}) */

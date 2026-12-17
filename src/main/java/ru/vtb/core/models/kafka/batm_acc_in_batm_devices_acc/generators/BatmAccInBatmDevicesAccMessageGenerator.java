@@ -11,20 +11,25 @@ import java.util.List;
 
 public class BatmAccInBatmDevicesAccMessageGenerator {
 
-    public static BatmAccInBatmDevicesAccRootMessage generate() {
-//        String currency = List.of("840", "643", "978").get(ThreadLocalRandom.current().nextInt(3));
-        String currency = "643";
+    /** валюты счетов УС; валюта счёта — та же, что в его номере (разряды 6–8) */
+    public static final List<String> CURRENCIES = List.of("840", "810", "978");
 
+    /**
+     * @return сообщение о вводе УС в эксплуатацию (atmStatus = operating) со счетами во всех валютах {@link #CURRENCIES}
+     */
+    public static BatmAccInBatmDevicesAccRootMessage generate() {
         return BatmAccInBatmDevicesAccRootMessage.builder()
                 .messageId(CommonModelHelper.generateRandomMessageId())
                 .atmStatus("operating")
                 .atmId(RandomStringUtils.insecure().nextNumeric(8))
                 .atmType("atm")
                 .absBaseBranch(DBHelper.Devices.getRandomFullAbsBranchCode())
-                .accounts(List.of(AccountsItem.builder()
-                        .currency(currency)
-                        .number(AccountsHelper.generateRandomAccountNumber("810"))
-                        .build()))
+                .accounts(CURRENCIES.stream()
+                        .map(currency -> AccountsItem.builder()
+                                .currency(currency)
+                                .number(AccountsHelper.generateRandomAccountNumber(currency))
+                                .build())
+                        .toList())
                 .build();
     }
 }

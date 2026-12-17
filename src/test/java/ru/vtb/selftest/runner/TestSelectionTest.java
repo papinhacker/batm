@@ -107,7 +107,7 @@ public class TestSelectionTest {
                 archived.getMessage());
     }
 
-    @Test(groups = {"selftest"}, description = "Режимы TestsRunner взаимоисключающие; без режима — ошибка с подсказкой")
+    @Test(groups = {"selftest"}, description = "Режимы TestsRunner взаимоисключающие; без режима или с аргументом — ошибка с подсказкой")
     public void runnerModes() {
         Map<String, String> saved = new HashMap<>();
         for (String key : List.of("depLog", "services", "tests")) {
@@ -122,13 +122,10 @@ public class TestSelectionTest {
             IllegalArgumentException both = expectThrows(IllegalArgumentException.class, () -> TestsRunner.plan(new String[0]));
             assertTrue(both.getMessage().startsWith("Режимы взаимоисключающие, заданы: [-Dservices, -Dtests]"), both.getMessage());
             System.clearProperty("tests");
-            IllegalArgumentException withXml = expectThrows(IllegalArgumentException.class,
-                    () -> TestsRunner.plan(new String[]{"TestXML/API/batm_acc/BatmAcc.xml"}));
-            assertTrue(withXml.getMessage().contains("[-Dservices, путь к XML]"), withXml.getMessage());
-            System.clearProperty("services");
-            TestsRunner.Plan xml = TestsRunner.plan(new String[]{"TestXML/API/batm_acc/BatmAcc.xml"});
-            assertEquals(xml.xmlPath(), "TestXML/API/batm_acc/BatmAcc.xml");
-            assertEquals(xml.suites().get(0).getName(), "batm-acc");
+            IllegalArgumentException withArg = expectThrows(IllegalArgumentException.class,
+                    () -> TestsRunner.plan(new String[]{"Suite.xml"}));
+            assertTrue(withArg.getMessage().startsWith("Аргументы не принимаются (запуск по XML-сьюту удалён): [Suite.xml]"),
+                    withArg.getMessage());
         } finally {
             saved.forEach((k, v) -> {
                 if (v == null) System.clearProperty(k);
@@ -137,10 +134,10 @@ public class TestSelectionTest {
         }
     }
 
-    @Test(groups = {"selftest"}, description = "Каталог настоящих тестов ru.vtb.api.tests: 67 методов, архивных нет, у каждого сервисная группа")
+    @Test(groups = {"selftest"}, description = "Каталог настоящих тестов ru.vtb.api.tests: 74 метода, архивных нет, у каждого сервисная группа")
     public void realCatalog() {
         TestCatalog real = TestCatalog.scan();
-        assertEquals(real.methods().size(), 67);
+        assertEquals(real.methods().size(), 74);
         assertTrue(real.methods().stream().noneMatch(TestMethod::archived));
         assertTrue(real.methods().stream().allMatch(m -> m.groups().stream().anyMatch(Groups.SERVICES::contains)));
     }
