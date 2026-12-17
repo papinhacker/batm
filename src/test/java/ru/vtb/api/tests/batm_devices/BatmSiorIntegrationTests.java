@@ -41,12 +41,24 @@ public class BatmSiorIntegrationTests extends BaseAPIState {
     @TmsLink("BATM-197")
     public void testBATM197() {
         String id = RandomStringUtils.insecure().nextNumeric(8);
-        var incomingMessage = BatmInSiorusDevicesMessageGenerator.generate(Map.of(ID, id));
+        // счёт как в примере кейса: 20 цифр, валюта 643
+        String accountNumber = AccountsHelper.generateRandomAccountNumber("810");
+        var incomingMessage = BatmInSiorusDevicesMessageGenerator.generate(Map.of(
+                ID, id,
+                ACCOUNTS, new Accounts(List.of(AccountItem.builder().currency("643").number(accountNumber).build()))));
         KafkaHelper.sendMessage(BATM_IN_SIORUS_DEVICES, incomingMessage, false);
         var body = incomingMessage.getBody();
-        var fromDb = BatmInSiorusDevicesMessageGenerator.generateBodyFromDBSource(DBHelper.Devices.getDeviceDataByDeviceId(id, long_timeout).get(0));
+        var deviceRow = DBHelper.Devices.getDeviceDataByDeviceId(id, long_timeout).get(0);
+        var fromDb = BatmInSiorusDevicesMessageGenerator.generateBodyFromDBSource(deviceRow);
         softCheck("В БД не создалась запись полученного договора",
                 () -> assertThat(fromDb).usingRecursiveComparison().ignoringFields("accounts").isEqualTo(body));
+        softAssertEquals(deviceRow.get("status_load"), "new", "В devices неверно записалось поле 'status_load'");
+
+        var accountRow = DBHelper.Devices.getDeviceAccountsDataByDeviceID(id);
+        softAssertEquals(accountRow.get("atm_id"), id, "В devices_accounts неверно записалось поле 'atm_id'");
+        softAssertEquals(accountRow.get("devices_account"), accountNumber, "В devices_accounts неверно записалось поле 'devices_account'");
+        softAssertEquals(accountRow.get("currency"), "643", "В devices_accounts неверно записалось поле 'currency'");
+        softAssertEquals(accountRow.get("number"), deviceRow.get("number"), "Поле 'number' в devices_accounts должно совпадать с номером договора в devices");
 
         var kafkaResponse = KafkaHelper.await(BATM_CLEARING_IN_BATM_DEVICES_ATM, BatmClearingInBatmDevicesAtmRootMessage.class,
                 Described.of("atmId=" + id, m -> id.equals(m.getAtmId())), Duration.ofSeconds(timeout));

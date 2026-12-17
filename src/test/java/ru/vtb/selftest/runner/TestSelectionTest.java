@@ -134,10 +134,10 @@ public class TestSelectionTest {
         }
     }
 
-    @Test(groups = {"selftest"}, description = "Каталог настоящих тестов ru.vtb.api.tests: 69 методов, архивных нет, у каждого сервисная группа")
+    @Test(groups = {"selftest"}, description = "Каталог настоящих тестов ru.vtb.api.tests: 74 метода, архивных нет, у каждого сервисная группа")
     public void realCatalog() {
         TestCatalog real = TestCatalog.scan();
-        assertEquals(real.methods().size(), 69);
+        assertEquals(real.methods().size(), 74);
         assertTrue(real.methods().stream().noneMatch(TestMethod::archived));
         assertTrue(real.methods().stream().allMatch(m -> m.groups().stream().anyMatch(Groups.SERVICES::contains)));
     }

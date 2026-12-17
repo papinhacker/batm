@@ -713,6 +713,18 @@ public class DBHelper {
             return free.get(ThreadLocalRandom.current().nextInt(free.size()));
         }
 
+        /**
+         * @return пары (branch_code, stream_type) с невыгруженными записями (actual = true, file_name is null) за дату
+         */
+        public static List<Map<String, Object>> findUnsentBranchStreams(String operationDate) {
+            String query = """
+                    select distinct branch_code, stream_type
+                    from transactions
+                    where actual = true and file_name is null and operation_date = cast(? as date)
+                    """;
+            return batmAccRouteS3.query(query, operationDate);
+        }
+
         public static void truncateTransactions() {
             String query = """
                     truncate table transactions
@@ -776,6 +788,183 @@ public class DBHelper {
                     where request_id = ?
                     """;
             return first(batmZod, batmZod.awaitRows(query, Duration.ofSeconds(TIMEOUT), requestId), "request_id=" + requestId);
+        }
+
+        /**
+         * Ждёт, пока событие СУТП получит статус.
+         */
+        public static Map<String, Object> awaitSutpRequestStatus(String requestId, String status, long timeoutInSecs) {
+            String query = """
+                    select *
+                    from sutp_request
+                    where request_id = ? and status = ?
+                    """;
+            return first(batmZod, batmZod.awaitRows(query, Duration.ofSeconds(timeoutInSecs), requestId, status),
+                    "request_id=" + requestId + ", status=" + status);
+        }
+
+        /**
+         * Ждёт событие СУТП с именем eventName за операционный день operdayDate в статусе status.
+         */
+        public static Map<String, Object> awaitSutpRequest(String eventName, String operdayDate, String status, long timeoutInSecs) {
+            String query = """
+                    select *
+                    from sutp_request
+                    where event_name = ? and operday_date = cast(? as date) and status = ?
+                    """;
+            return first(batmZod, batmZod.awaitRows(query, Duration.ofSeconds(timeoutInSecs), eventName, operdayDate, status),
+                    "event_name=" + eventName + ", operday_date=" + operdayDate + ", status=" + status);
+        }
+
+        /**
+         * @return события СУТП с именем eventName за операционный день на момент вызова (без ожидания)
+         */
+        public static List<Map<String, Object>> findSutpRequests(String eventName, String operdayDate) {
+            String query = """
+                    select *
+                    from sutp_request
+                    where event_name = ? and operday_date = cast(? as date)
+                    """;
+            return batmZod.query(query, eventName, operdayDate);
+        }
+
+        public static void setSutpRequestStatus(String requestId, String status) {
+            String query = """
+                    update sutp_request
+                    set status = ?
+                    where request_id = ?
+                    """;
+            batmZod.executeUpdate(query, status, requestId);
+        }
+
+        public static void deleteSutpRequest(String requestId) {
+            String query = """
+                    delete from sutp_request
+                    where request_id = ?
+                    """;
+            batmZod.executeUpdate(query, requestId);
+        }
+
+        /**
+         * Ждёт, пока у события СУТП появятся count связанных событий oper_day_close_event.
+         */
+        public static List<Map<String, Object>> awaitOperDayCloseEvents(String sutpRequestId, int count, long timeoutInSecs) {
+            String countQuery = """
+                    select *
+                    from oper_day_close_event
+                    where sutp_request_id = ?
+                      and (select count(*) from oper_day_close_event where sutp_request_id = ?) >= ?
+                    """;
+            return batmZod.awaitRows(countQuery, Duration.ofSeconds(timeoutInSecs), sutpRequestId, sutpRequestId, count);
+        }
+
+        /**
+         * @return message_id сообщения, отправленного batm_zod сервису systemSource по событию СУТП (ждёт запись)
+         */
+        public static String messageIdOf(String sutpRequestId, String systemSource, long timeoutInSecs) {
+            String query = """
+                    select *
+                    from oper_day_close_event
+                    where sutp_request_id = ? and system_source = ?
+                    """;
+            return first(batmZod, batmZod.awaitRows(query, Duration.ofSeconds(timeoutInSecs), sutpRequestId, systemSource),
+                    "sutp_request_id=" + sutpRequestId + ", system_source=" + systemSource)
+                    .get("message_id").toString();
+        }
+
+        /**
+         * @return связанное событие сервиса на момент вызова (без ожидания)
+         */
+        public static Map<String, Object> getOperDayCloseEvent(String sutpRequestId, String systemSource) {
+            String query = """
+                    select *
+                    from oper_day_close_event
+                    where sutp_request_id = ? and system_source = ?
+                    """;
+            return first(batmZod, batmZod.query(query, sutpRequestId, systemSource),
+                    "sutp_request_id=" + sutpRequestId + ", system_source=" + systemSource);
+        }
+
+        /**
+         * Ждёт, пока связанное событие сервиса получит ответ: status и recieved = true.
+         */
+        public static Map<String, Object> awaitOperDayCloseEventReceived(String sutpRequestId, String systemSource, String status,
+                                                                          long timeoutInSecs) {
+            String query = """
+                    select *
+                    from oper_day_close_event
+                    where sutp_request_id = ? and system_source = ? and status = ? and recieved = true
+                    """;
+            return first(batmZod, batmZod.awaitRows(query, Duration.ofSeconds(timeoutInSecs), sutpRequestId, systemSource, status),
+                    "sutp_request_id=" + sutpRequestId + ", system_source=" + systemSource + ", status=" + status + ", recieved=true");
+        }
+
+        /**
+         * Ждёт, пока у всех count связанных событий проставится sign_sutp = true.
+         */
+        public static List<Map<String, Object>> awaitOperDayCloseEventsSignedBySutp(String sutpRequestId, int count, long timeoutInSecs) {
+            String query = """
+                    select *
+                    from oper_day_close_event
+                    where sutp_request_id = ?
+                      and (select count(*) from oper_day_close_event where sutp_request_id = ? and sign_sutp = true) >= ?
+                    """;
+            return batmZod.awaitRows(query, Duration.ofSeconds(timeoutInSecs), sutpRequestId, sutpRequestId, count);
+        }
+
+        /**
+         * @return clearing_control на момент вызова (без ожидания)
+         */
+        public static List<Map<String, Object>> getClearingControl() {
+            String query = """
+                    select *
+                    from clearing_control
+                    """;
+            return batmZod.query(query);
+        }
+
+        /**
+         * Ждёт, пока у маски clearing_file проставится date_received = date.
+         */
+        public static Map<String, Object> awaitClearingReceived(String clearingFile, String date, long timeoutInSecs) {
+            String query = """
+                    select *
+                    from clearing_control
+                    where clearing_file = ? and date_received = cast(? as date)
+                    """;
+            return first(batmZod, batmZod.awaitRows(query, Duration.ofSeconds(timeoutInSecs), clearingFile, date),
+                    "clearing_file=" + clearingFile + ", date_received=" + date);
+        }
+
+        /**
+         * Ждёт, пока date_received очистится у всех масок clearing_control.
+         */
+        public static List<Map<String, Object>> awaitClearingControlCleared(long timeoutInSecs) {
+            String query = """
+                    select *
+                    from clearing_control
+                    where not exists (select 1 from clearing_control where date_received is not null)
+                    """;
+            return batmZod.awaitRows(query, Duration.ofSeconds(timeoutInSecs));
+        }
+
+        /**
+         * @param dateReceived дата (как её вернул {@link #getClearingControl()}) или null — очистить
+         */
+        public static void setClearingReceived(String clearingFile, Object dateReceived) {
+            if (dateReceived == null) {
+                batmZod.executeUpdate("""
+                        update clearing_control
+                        set date_received = null
+                        where clearing_file = ?
+                        """, clearingFile);
+                return;
+            }
+            batmZod.executeUpdate("""
+                    update clearing_control
+                    set date_received = cast(? as date)
+                    where clearing_file = ?
+                    """, dateReceived.toString(), clearingFile);
         }
     }
 
@@ -979,6 +1168,41 @@ public class DBHelper {
 
     public static class TransAgrSrv {
         private TransAgrSrv() {
+        }
+
+        /**
+         * @return trans_id и status всех операций transaction_gp, у которых status не равен status (без ожидания)
+         */
+        public static List<Map<String, Object>> findTransactionGpNotInStatus(String status) {
+            String query = """
+                    select trans_id, status
+                    from transaction_gp
+                    where status <> ?
+                    """;
+            return batmTransAgrSrv.query(query, status);
+        }
+
+        /**
+         * @return trans_id случайной операции transaction_gp в статусе status
+         */
+        public static String getRandomTransactionGpIdInStatus(String status) {
+            String query = """
+                    select trans_id
+                    from transaction_gp
+                    where status = ?
+                    order by random()
+                    limit 1
+                    """;
+            return first(batmTransAgrSrv, getFirstColumnResults(batmTransAgrSrv.query(query, status)), "transaction_gp status=" + status);
+        }
+
+        public static void setTransactionGpStatus(String transId, String status) {
+            String query = """
+                    update transaction_gp
+                    set status = ?
+                    where trans_id = ?
+                    """;
+            batmTransAgrSrv.executeUpdate(query, status, transId);
         }
 
         public static Map<String, Object> getTransactionGpData(String id) {
