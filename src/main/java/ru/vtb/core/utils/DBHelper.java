@@ -656,6 +656,63 @@ public class DBHelper {
             return batmAccRouteS3.awaitRows(query, Duration.ofSeconds(480L), transactionFileId);
         }
 
+        /**
+         * @return записи transactions файла на момент вызова (без ожидания)
+         */
+        public static List<Map<String, Object>> findAccRouteS3TransactionsByTransactionFileId(String transactionFileId) {
+            String query = """
+                    select *
+                    from transactions
+                    where transaction_file_id = ?
+                    """;
+            return batmAccRouteS3.query(query, transactionFileId);
+        }
+
+        /**
+         * @return записи transactions, размеченные именем файла, на момент вызова (без ожидания)
+         */
+        public static List<Map<String, Object>> findAccRouteS3TransactionsByFileName(String fileName) {
+            String query = """
+                    select *
+                    from transactions
+                    where file_name = ?
+                    """;
+            return batmAccRouteS3.query(query, fileName);
+        }
+
+        /**
+         * Ждёт, пока запись transaction_files сообщения получит статус (робот разбора запускается раз в 5 минут).
+         */
+        public static Map<String, Object> awaitAccRouteS3TransactionFileStatus(String messageId, String status) {
+            String query = """
+                    select *
+                    from transaction_files
+                    where message_id = ? and status = ?
+                    """;
+            return first(batmAccRouteS3, batmAccRouteS3.awaitRows(query, Duration.ofSeconds(480L), messageId, status),
+                    "message_id=" + messageId + ", status=" + status);
+        }
+
+        /**
+         * @return случайный филиал (branch_match), по которому в transactions нет ещё не выгруженных записей
+         * (actual = true, file_name is null) потока streamType за дату operationDate — в файл попадут только записи теста
+         */
+        public static String getRandomBranchWithoutUnsentTransactions(int streamType, String operationDate) {
+            String query = """
+                    select distinct branch_code
+                    from transactions
+                    where actual = true and file_name is null and stream_type = ? and operation_date = cast(? as date)
+                    """;
+            List<String> busy = getFirstColumnResults(batmAccRouteS3.query(query, streamType, operationDate));
+            List<String> free = new ArrayList<>(Devices.getAbsBranchCodes());
+            free.removeAll(busy);
+            if (free.isEmpty()) {
+                throw new IllegalStateException("Нет филиала без невыгруженных записей transactions (поток %d, дата %s)"
+                        .formatted(streamType, operationDate));
+            }
+            return free.get(ThreadLocalRandom.current().nextInt(free.size()));
+        }
+
         public static void truncateTransactions() {
             String query = """
                     truncate table transactions
